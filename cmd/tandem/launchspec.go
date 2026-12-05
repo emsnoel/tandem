@@ -46,7 +46,7 @@ func cmdLaunchSpec(args []string) int {
 
 	refuse := refuseJSON
 	if *asFields {
-		refuse = refuseRemedy
+		refuse = func(err error) int { return refuseRemedy("tandem", err) }
 	}
 	// A kind with no adapter is refused first: approving it could not help.
 	manifest := filepath.Base(paths.Manifest(absRoot))
@@ -125,13 +125,13 @@ func refuseJSON(err error) int {
 
 // refuseRemedy is refuseJSON for a caller that shows stderr to a person: it
 // prints only the remedy the adapter wrote.
-func refuseRemedy(err error) int {
+func refuseRemedy(prefix string, err error) int {
 	e, ok := err.(*agent.Error)
 	if !ok {
-		fmt.Fprintf(os.Stderr, "tandem: %v\n", err)
+		fmt.Fprintf(os.Stderr, "%s: %v\n", prefix, err)
 		return exitcode.Internal
 	}
-	fmt.Fprintf(os.Stderr, "tandem: %s\n", e.Remedy)
+	fmt.Fprintf(os.Stderr, "%s: %s\n", prefix, e.Remedy)
 	if e.Exit != 0 {
 		return e.Exit
 	}

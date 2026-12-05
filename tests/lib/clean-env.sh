@@ -3,6 +3,9 @@
 unset HERDR_DECISION TYPESAFE_API_KEY
 unset TANDEM_BUILD_ENGINE TANDEM_STATE_HOME
 
+# A person's own autonomy override must not reach a fixture.
+unset HERDR_BUILDER_AUTONOMY HERDR_PLANNER_AUTONOMY HERDR_REVIEWER_AUTONOMY
+
 # Point Herdr's CLI at a socket that does not exist, so a call a fixture
 # forgot to fake fails as unreachable instead of reaching real panes.
 export HERDR_SOCKET_PATH="${TMPDIR:-/tmp}/tandem-suite-no-herdr/herdr.sock"

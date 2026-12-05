@@ -40,13 +40,36 @@ func Repo(root, cwd string, r Roles, getenv func(string) string) []Result {
 			rs = append(rs, sandbox(root, cwd, res, r.CheckCommand, getenv)...)
 		}
 	}
+	var fullRoles []string
+	for _, res := range r.launched() {
+		if res.Role == agent.RolePlanner || !r.starts(res.Role) || res.Autonomy.Value != string(agent.Full) {
+			continue
+		}
+		a, err := agent.Get(res.Kind.Value)
+		if err != nil {
+			continue
+		}
+		l, err := a.Resolve(res.Spec(cwd))
+		if err != nil {
+			continue // the launch result already reports the refusal
+		}
+		sandbox := "no sandbox"
+		if l.Sandboxed {
+			sandbox = "sandboxed by your adapter args"
+		}
+		fullRoles = append(fullRoles, fmt.Sprintf("%s runs with autonomy full: no approval prompts, %s (%s)",
+			res.Role, sandbox, from(res.Autonomy)))
+	}
+	if len(fullRoles) > 0 {
+		rs = append(rs, Result{Name: "autonomy", Status: OK, Detail: strings.Join(fullRoles, "; ")})
+	}
 	for i := range rs {
 		rs[i].Group = "repo"
 	}
 	return rs
 }
 
-// from says where a kind came from, in words a person reads.
+// from says where a setting came from, in words a person reads.
 func from(v config.Value) string {
 	switch v.From {
 	case config.FromRepo:

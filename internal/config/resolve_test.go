@@ -41,6 +41,30 @@ func TestPrecedenceOrder(t *testing.T) {
 	}
 }
 
+func TestDefaultsAutonomyAppliesToBuilderAndPlanner(t *testing.T) {
+	user := &User{Defaults: UserDefaults{Autonomy: "full"}}
+	for _, role := range []agent.Role{agent.RoleBuilder, agent.RolePlanner} {
+		r := ResolveRole(role, &Repo{}, user, envFrom(nil), Overrides{})
+		wantValue(t, string(role)+" autonomy", r.Autonomy, "full", FromUser)
+	}
+}
+
+func TestAdapterAutonomyBeatsDefaultsAutonomy(t *testing.T) {
+	user := &User{
+		Defaults: UserDefaults{Autonomy: "full"},
+		Adapters: map[string]UserAdapter{"codex": {Autonomy: "auto"}},
+	}
+	r := ResolveRole(agent.RoleBuilder, &Repo{}, user, envFrom(nil), Overrides{})
+	wantValue(t, "autonomy", r.Autonomy, "auto", FromUser)
+}
+
+func TestRepoBeatsDefaultsAutonomy(t *testing.T) {
+	user := &User{Defaults: UserDefaults{Autonomy: "full"}}
+	repo := &Repo{Builder: &RepoRole{Autonomy: "ask"}}
+	r := ResolveRole(agent.RoleBuilder, repo, user, envFrom(nil), Overrides{})
+	wantValue(t, "autonomy", r.Autonomy, "ask", FromRepo)
+}
+
 func TestDefaultsPreserveTodaysBehaviour(t *testing.T) {
 	r := ResolveRole(agent.RoleBuilder, &Repo{}, &User{Adapters: map[string]UserAdapter{}},
 		envFrom(nil), Overrides{})

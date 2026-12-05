@@ -127,7 +127,7 @@ case "$rc" in
       IFS= read -r -d '' PLANNER_TAB; IFS= read -r -d '' PLANNER_CURRENT_NAME
       IFS= read -r -d '' PLANNER_KIND; } < "$FIELDS" || true ;;
   31)
-    die "no running Claude Code, Codex, Copilot or agy agent found to plan from. Start one in a pane first (Codex with tandem codex)." ;;
+    die "no running Claude Code, Codex, Copilot or agy agent found to plan from. Start one in a pane first, for example with tandem planner codex." ;;
   34)
     die "$_err" ;;
   32)

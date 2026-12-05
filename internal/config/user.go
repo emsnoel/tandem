@@ -3,8 +3,10 @@ package config
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/emsnoel/tandem/internal/agent"
@@ -29,6 +31,7 @@ type UserAdapter struct {
 }
 
 type UserDefaults struct {
+	Autonomy    string `json:"autonomy"`
 	PlannerKind string `json:"planner_kind"`
 	BuilderKind string `json:"builder_kind"`
 }
@@ -74,6 +77,9 @@ func LoadUser(path string) (*User, error) {
 	}
 	if err := json.Unmarshal(b, u); err != nil {
 		return nil, err
+	}
+	if a := u.Defaults.Autonomy; a != "" && !slices.Contains(agent.AutonomyOrder, a) {
+		return nil, fmt.Errorf("%s: invalid defaults.autonomy %q (allowed: %s)", path, a, strings.Join(agent.AutonomyOrder, ", "))
 	}
 	if u.Adapters == nil {
 		u.Adapters = map[string]UserAdapter{}

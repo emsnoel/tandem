@@ -101,15 +101,22 @@ running. A pane tandem named as some pair's builder or reviewer is never picked 
 When several could plan, `defaults.planner_kind` (or `HERDR_PLANNER_KIND`) picks the kind.
 An agent of any other kind is refused with exit 34.
 
-**Start a Codex planner with `tandem codex`.** Codex's own sandbox blocks the Herdr socket
-that every tandem command uses, so a Codex you start with plain `codex` can't run
-`tandem-pair`. Its error says so. `tandem codex` starts Codex in the same pane with the
-permission profile tandem gives a Codex builder (see [Sandboxes](launching.md#sandboxes)),
-and two more folders it may write: tandem's state home and the checkout's `.git`, where
-`tandem-pair` and your commits write. Anything else outside the checkout still asks you
-first, because a planner defaults to `autonomy: ask`. Set `HERDR_PLANNER_AUTONOMY` to change
-that. Arguments after `tandem codex` go to Codex, and `adapters.codex` in your user config
-sets the model, effort and path as it does for a builder.
+**Start a planner with `tandem planner [KIND]`.** Leave out the kind to use
+`HERDR_PLANNER_KIND` or `defaults.planner_kind`. `tandem codex` is short for
+`tandem planner codex`. Arguments after the kind go to the agent. If the first
+argument to the agent is `-h` or `--help`, tandem prints its own usage and starts
+nothing. The `adapters.<kind>` entry in your user config sets the model, effort
+and path as it does for a builder.
+
+Codex's own sandbox blocks the Herdr socket that every tandem command uses. A Codex
+you start with plain `codex` can't run `tandem-pair`. The launcher gives a sandboxed
+Codex planner access to the socket through the same permission profile as a Codex
+builder. It also lets the planner write to tandem's state home and the checkout's
+`.git`, which `tandem-pair` and your commits need. The default `ask` autonomy still
+asks before writing elsewhere outside the checkout. See [Sandboxes](launching.md#sandboxes).
+
+The launcher refuses `auto` and `readonly` for an agy planner because agy's sandbox
+blocks Herdr's socket. Use `ask` or `full`.
 
 This repository keeps `builder_kind: "codex"` on purpose, so its own teardown keeps testing
 that older key. Don't change it to a `builder` block for consistency. Its `reviewer` block,
@@ -235,9 +242,10 @@ settings, in this order:
 2. `HERDR_REVIEWER_KIND`, `HERDR_REVIEWER_MODEL`, `HERDR_REVIEWER_EFFORT` or
    `HERDR_REVIEWER_AUTONOMY`;
 3. the `reviewer` block;
-4. the adapter's default for its kind.
+4. `defaults.autonomy` in your user config, for autonomy;
+5. the adapter's default for its kind.
 
-The default autonomy is `auto`, as for the builder, because the reviewer runs unattended
+The built-in default autonomy is `auto`, as for the builder, because the reviewer runs unattended
 and `readonly` would stall it. There is no default reviewer kind, and no
 `defaults.reviewer_kind`.
 
@@ -249,6 +257,7 @@ The reviewer never reads the builder's choices: the `builder` block, `HERDR_BUIL
 `defaults.builder_kind`, or the `model`, `effort` and `autonomy` in your user config's
 `adapters.<kind>` entry. The `args`, `path`, `isolation`, `sandbox`, `allow_widen` and
 `allow_degrade` in that entry do apply to the reviewer of that kind, because they describe the CLI on this machine.
+The reviewer also reads `defaults.autonomy` because that key applies to every pane.
 
 ```bash
 tandem-pair --reviewer claude --reviewer-model opus --reviewer-effort high
@@ -278,6 +287,36 @@ ignores the same keys in `.tandem.json` and prints a warning.
 `sandbox` widens a sandboxed builder's or reviewer's sandbox so the project's check can
 run, for example a Gradle check that writes `~/.gradle`. See
 [Letting a check run in the sandbox](launching.md#letting-a-check-run-in-the-sandbox).
+
+### Run every pane without prompts
+
+Set `defaults.autonomy` in `~/.config/herdr/tandem.json` to run every pane at `full`:
+
+```json
+{ "defaults": { "autonomy": "full" } }
+```
+
+`full` turns off all approval prompts and removes each agent's sandbox, giving the
+agent your full file and network access. agy stays sandboxed if `adapters.agy.args`
+includes `--sandbox`. Claude Code shows its Bypass Permissions warning until you
+accept it once.
+
+`defaults.autonomy` is your lowest-priority autonomy setting. It only beats the
+built-in default. These settings take priority for each pane:
+
+- Builder. `--builder-autonomy`, `HERDR_BUILDER_AUTONOMY`, the repo's `builder`
+  block and `adapters.<kind>.autonomy`. For a Codex builder, valid legacy
+  `HERDR_BUILDER_SANDBOX` and `HERDR_BUILDER_APPROVAL` settings override all of
+  these, including the flag. For example, `HERDR_BUILDER_SANDBOX=read-only` forces
+  `readonly` even with `--builder-autonomy full`.
+- Reviewer. `HERDR_REVIEWER_AUTONOMY` and the repo's `reviewer` block.
+  `tandem-pair` has no reviewer autonomy flag.
+- Planner. `HERDR_PLANNER_AUTONOMY` and `adapters.<kind>.autonomy`.
+  The planner launcher reads only user settings and environment variables for autonomy.
+
+`tandem doctor` lists the builder and reviewer that `tandem-pair` starts at `full`.
+Your planner picks up `defaults.autonomy` only when you start it with `tandem planner`
+or its `tandem codex` alias.
 
 ### A lean Claude builder and reviewer
 
