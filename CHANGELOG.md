@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/emsnoel/tandem/compare/v0.18.0...v0.19.0) (2026-12-05)
+
+
+### Features
+
+* one autonomy setting for every pane, and tandem planner for every kind ([f653f87](https://github.com/emsnoel/tandem/commit/f653f874035586d1f86943359fa143a6d918a85f))
+
 ## [0.18.0](https://github.com/emsnoel/tandem/compare/v0.17.0...v0.18.0) (2026-11-22)
 
 
