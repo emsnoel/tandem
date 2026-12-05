@@ -77,6 +77,21 @@ func TestResolveReviewerIgnoresUserChoiceKeys(t *testing.T) {
 	}
 }
 
+func TestResolveReviewerReadsDefaultsAutonomy(t *testing.T) {
+	repo := &Repo{Reviewer: &RepoRole{Kind: "codex"}}
+	user := &User{Defaults: UserDefaults{Autonomy: "full"}}
+	r := mustResolve(t, ResolveReviewer(repo, user, envFrom(nil), Overrides{}))
+	wantValue(t, "autonomy", r.Autonomy, "full", FromUser)
+}
+
+func TestResolveReviewerEnvBeatsDefaultsAutonomy(t *testing.T) {
+	repo := &Repo{Reviewer: &RepoRole{Kind: "codex"}}
+	user := &User{Defaults: UserDefaults{Autonomy: "full"}}
+	env := envFrom(map[string]string{"HERDR_REVIEWER_AUTONOMY": "ask"})
+	r := mustResolve(t, ResolveReviewer(repo, user, env, Overrides{}))
+	wantValue(t, "autonomy", r.Autonomy, "ask", FromEnv)
+}
+
 func TestResolveReviewerPrecedence(t *testing.T) {
 	repo := &Repo{Reviewer: &RepoRole{Kind: "codex", Model: "b-model", Effort: "low", Autonomy: "ask"}}
 	env := envFrom(map[string]string{

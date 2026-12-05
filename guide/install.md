@@ -133,7 +133,7 @@ You need these on every machine:
 - `git`, `bash`, `curl`, `tar`, and `shasum` or `sha256sum`.
 - Herdr's integration for each agent you use. The planner is the agent you run `tandem-pair`
   from, Claude Code, Codex, Copilot or agy, so install `claude`, `codex`, `copilot` or
-  `antigravity-cli` for it. Start a Codex planner with `tandem codex`. Add each builder and
+  `antigravity-cli` for it. Start a planner with `tandem planner KIND`. Add each builder and
   reviewer kind you pick, such as `codex`. For `agy`, run
   `herdr integration install antigravity-cli`. `herdr integration install` lists every kind Herdr
   supports.

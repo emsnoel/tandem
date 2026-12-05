@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/emsnoel/tandem/internal/agent"
 	"github.com/emsnoel/tandem/internal/config"
 )
 
@@ -158,6 +159,82 @@ func TestLaunchSettingsPass(t *testing.T) {
 	root := isolate(t, codexRepo)
 	if r := find(t, repoResults(t, root, RoleFlags{}), "launch:reviewer"); r.Status != OK {
 		t.Fatalf("got %+v", r)
+	}
+}
+
+func TestRepoReportsFullAutonomy(t *testing.T) {
+	const codexPair = `{"builder":{"kind":"codex"},"reviewer":{"kind":"codex"}}`
+	for _, tt := range []struct {
+		name, manifest, user, want string
+		flags                      RoleFlags
+		running                    map[agent.Role]string
+	}{
+		{
+			name:     "builder and reviewer without sandbox",
+			manifest: codexPair,
+			user:     `{"defaults":{"autonomy":"full"}}`,
+			want: "builder runs with autonomy full: no approval prompts, no sandbox (from your config); " +
+				"reviewer runs with autonomy full: no approval prompts, no sandbox (from your config)",
+		},
+		{
+			name:     "neither role at full",
+			manifest: codexPair,
+		},
+		{
+			name:     "planner only at full",
+			manifest: codexPair,
+			flags: RoleFlags{
+				Planner: config.Overrides{Autonomy: "full"},
+				Builder: config.Overrides{Autonomy: "auto"},
+			},
+		},
+		{
+			name:     "already running builder",
+			manifest: codexPair,
+			flags:    RoleFlags{Builder: config.Overrides{Autonomy: "full"}},
+			running:  map[agent.Role]string{agent.RoleBuilder: "pane-1"},
+		},
+		{
+			name:     "agy builder with sandbox",
+			manifest: `{"builder":{"kind":"agy"},"reviewer":{"kind":"codex","autonomy":"auto"}}`,
+			user:     `{"defaults":{"autonomy":"full"},"adapters":{"agy":{"args":["--sandbox"]}}}`,
+			want:     "builder runs with autonomy full: no approval prompts, sandboxed by your adapter args (from your config)",
+		},
+		{
+			name:     "refused builder launch",
+			manifest: codexPair,
+			flags:    RoleFlags{Builder: config.Overrides{Autonomy: "full", Effort: "max"}},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			root := isolate(t, tt.manifest)
+			for _, key := range []string{"HERDR_BUILDER_AUTONOMY", "HERDR_PLANNER_AUTONOMY", "HERDR_REVIEWER_AUTONOMY"} {
+				t.Setenv(key, "")
+			}
+			if tt.user != "" {
+				userConfig(t, tt.user)
+			}
+			roles, err := ResolveRoles(root, tt.flags, os.Getenv)
+			if err != nil {
+				t.Fatal(err)
+			}
+			roles.Running = tt.running
+			var results []Result
+			for _, r := range Repo(root, root, roles, os.Getenv) {
+				if r.Name == "autonomy" {
+					results = append(results, r)
+				}
+			}
+			if tt.want == "" {
+				if len(results) != 0 {
+					t.Fatalf("unexpected autonomy results: %+v", results)
+				}
+				return
+			}
+			if len(results) != 1 || results[0].Status != OK || results[0].Detail != tt.want {
+				t.Fatalf("got %+v, want one OK autonomy result with detail %q", results, tt.want)
+			}
+		})
 	}
 }
 

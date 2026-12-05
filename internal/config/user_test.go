@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -35,6 +36,22 @@ func TestLoadUser(t *testing.T) {
 	}
 	if len(u.Adapters["copilot"].AllowWiden) != 1 {
 		t.Errorf("got %v", u.Adapters["copilot"].AllowWiden)
+	}
+}
+
+func TestLoadUserRejectsInvalidDefaultsAutonomy(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tandem.json")
+	if err := os.WriteFile(path, []byte(`{"defaults": {"autonomy": "yolo"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := LoadUser(path)
+	if err == nil {
+		t.Fatal("expected an error for invalid defaults.autonomy")
+	}
+	for _, want := range []string{path, "yolo", "readonly", "ask", "auto", "full"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q should contain %q", err, want)
+		}
 	}
 }
 

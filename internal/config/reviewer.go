@@ -29,7 +29,7 @@ type ReviewerResolution struct {
 
 // ResolveReviewer resolves the reviewer from its own sources only: the
 // --kind/--model/--effort/--autonomy flags, HERDR_REVIEWER_*, and the repo's
-// reviewer block. It never reads the builder block, HERDR_BUILDER_*,
+// reviewer block, plus the user's defaults.autonomy. It never reads the builder block, HERDR_BUILDER_*,
 // defaults.builder_kind or the user's per-adapter model, effort and autonomy,
 // because those describe the builder's choices and a reviewer that inherited
 // them would silently run the builder's model.
@@ -72,11 +72,13 @@ func ResolveReviewer(repo *Repo, user *User, getenv func(string) string, flags O
 		candidate{flags.Autonomy, FromFlag},
 		candidate{getenv("HERDR_REVIEWER_AUTONOMY"), FromEnv},
 		candidate{rr.Autonomy, FromRepo},
+		candidate{user.Defaults.Autonomy, FromUser},
 		candidate{"auto", FromDefault},
 	)
 
 	// Only what describes the CLI on this machine carries over from the user's
 	// adapter entry. Its model, effort and autonomy are the builder's picks.
+	// The separate defaults.autonomy setting applies because it names every pane.
 	ua := user.Adapters[r.Kind.Value]
 	r.AllowDegrade = union(rr.AllowDegrade, ua.AllowDegrade)
 	r.AllowWiden = ua.AllowWiden

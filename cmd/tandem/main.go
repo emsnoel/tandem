@@ -25,7 +25,9 @@ func run(args []string) int {
 	case "agent":
 		return cmdAgent(args[1:])
 	case "codex":
-		return cmdCodex(args[1:])
+		return cmdPlanner("codex", append([]string{"codex"}, args[1:]...))
+	case "planner":
+		return cmdPlanner("planner", args[1:])
 	case "pane":
 		return cmdPane(args[1:])
 	case "tab":

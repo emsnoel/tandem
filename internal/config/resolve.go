@@ -116,6 +116,7 @@ func ResolveRole(role agent.Role, repo *Repo, user *User, getenv func(string) st
 		// sandbox is deliberately kept. Do not "fix" a sandbox denial by
 		// widening this default to full: grant what the check needs instead
 		// (adapters.<kind>.sandbox, and codexSandbox's profile).
+		// Setting defaults.autonomy is the user's choice to override this default.
 		defKind, defAutonomy = "codex", "auto"
 	}
 
@@ -147,6 +148,7 @@ func ResolveRole(role agent.Role, repo *Repo, user *User, getenv func(string) st
 		candidate{getenv(prefix + "AUTONOMY"), FromEnv},
 		candidate{rr.Autonomy, FromRepo},
 		candidate{ua.Autonomy, FromUser},
+		candidate{user.Defaults.Autonomy, FromUser},
 		candidate{defAutonomy, FromDefault},
 	)
 
