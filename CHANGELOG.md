@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/emsnoel/tandem/compare/v0.19.0...v0.20.0) (2026-12-05)
+
+
+### Features
+
+* cut review and handback overhead in tandem builds ([c58a897](https://github.com/emsnoel/tandem/commit/c58a897ddd2de7f007e3ccc392cfed0fa45e3f02))
+
 ## [0.19.0](https://github.com/emsnoel/tandem/compare/v0.18.0...v0.19.0) (2026-12-05)
 
 
