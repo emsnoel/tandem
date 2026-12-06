@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.21.0](https://github.com/emsnoel/tandem/compare/v0.20.1...v0.21.0) (2026-12-06)
+
+
+### Features
+
+* show the check and review phase, and the running check in a pane ([187bf47](https://github.com/emsnoel/tandem/commit/187bf476638cf826f6a0e35bee9759eda7f2a6a8)), closes [#134](https://github.com/emsnoel/tandem/issues/134)
+
+
+### Bug Fixes
+
+* accept Claude trust inherited from a parent folder ([ad068b6](https://github.com/emsnoel/tandem/commit/ad068b67e49a0031a7729035825a3e96c97a8c2a)), closes [#142](https://github.com/emsnoel/tandem/issues/142)
+
 ## [0.20.1](https://github.com/emsnoel/tandem/compare/v0.20.0...v0.20.1) (2026-12-06)
 
 
