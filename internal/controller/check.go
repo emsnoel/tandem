@@ -14,9 +14,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
+	"time"
 
 	"github.com/emsnoel/tandem/internal/artifact"
 	"github.com/emsnoel/tandem/internal/check"
+	"github.com/emsnoel/tandem/internal/paths"
 )
 
 var (
@@ -50,6 +53,11 @@ type CheckRequest struct {
 	// Cwd is relative to Root; empty means Root itself.
 	Cwd    string
 	Inputs CheckInputs
+	// TaskID, TaskNumber, TaskCount and Attempt describe the check for the
+	// status file only: the task's id, its 1-based number in plan order, the
+	// run's task count and the attempt's number. They never affect the result.
+	TaskID                         string
+	TaskNumber, TaskCount, Attempt int
 }
 
 // CheckResult is what a check run established. Valid is the only question
@@ -176,6 +184,19 @@ func runCheck(ctx context.Context, art *artifact.Store, req CheckRequest) (Check
 	}
 	defer os.Remove(logPath)
 
+	relay := paths.Relay(root)
+	started := time.Now()
+	status := check.Finished{Kind: "task", AttemptID: req.AttemptID, LogPath: logPath}
+	check.Begin(relay, check.Running{Kind: "task", AttemptID: req.AttemptID, TaskID: req.TaskID,
+		TaskNumber: req.TaskNumber, TaskCount: req.TaskCount, Attempt: req.Attempt,
+		Command: commandLine(req.Command, req.Args), LogPath: logPath, StartedMS: started.UnixMilli()})
+	// A returned error still ends the record, as a failure.
+	defer func() {
+		now := time.Now()
+		status.ElapsedMS, status.FinishedMS = now.Sub(started).Milliseconds(), now.UnixMilli()
+		check.End(relay, status)
+	}()
+
 	r, err := check.Run(ctx, cwd, req.Command, req.Args, logPath)
 	if err != nil {
 		return CheckResult{}, fmt.Errorf("starting the check: %w", err)
@@ -183,6 +204,8 @@ func runCheck(ctx context.Context, art *artifact.Store, req CheckRequest) (Check
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return CheckResult{}, ctx.Err()
 	}
+
+	status.ExitCode, status.Passed = r.Exit, r.Exit == 0 && !r.TimedOut
 
 	after, aComplete, aErrs, err := fingerprint(post, art, root, req.Inputs, cmdHash, envHash)
 	if err != nil {
@@ -215,4 +238,8 @@ func runCheck(ctx context.Context, art *artifact.Store, req CheckRequest) (Check
 		res.Errors = append(res.Errors, "the check changed its own inputs: the working tree differs before and after, so it does not certify the tree it left")
 	}
 	return res, nil
+}
+
+func commandLine(command string, args []string) string {
+	return strings.Join(append([]string{command}, args...), " ")
 }

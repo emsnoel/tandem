@@ -82,6 +82,8 @@ clean_trust() {
 # print_dry_run: what a real run would close and remove.
 print_dry_run() {
   printf '\n'
+  _cp=$(sed -n 's/^pane=//p' "$MAILBOX/check-pane" 2>/dev/null | head -n 1) || _cp=""
+  [[ -n "$_cp" ]] && printf '  [dry-run] herdr pane close %s   (the check pane)\n' "$_cp"
   [[ -n "$REVIEWER_PANE" ]] && printf '  [dry-run] herdr pane close %s\n' "$REVIEWER_PANE"
   [[ -n "$BUILDER_PANE" ]] && printf '  [dry-run] herdr pane close %s\n' "$BUILDER_PANE"
   [[ -n "$BRIDGE_PID"   ]] && printf '  [dry-run] kill %s\n' "$BRIDGE_PID"
@@ -156,9 +158,25 @@ settle_durable_run() {
   fi
 }
 
+# close_check_pane: close the check pane tandem opened, by its recorded id, and
+# forget it. A failed close never stops the teardown.
+close_check_pane() {
+  local _cp
+  _cp=$(sed -n 's/^pane=//p' "$MAILBOX/check-pane" 2>/dev/null | head -n 1) || _cp=""
+  if [[ -n "$_cp" ]]; then
+    if tandem pane close "$_cp" >/dev/null 2>&1; then
+      info "closed the check pane $_cp."
+    else
+      info "WARNING could not close the check pane $_cp."
+    fi
+  fi
+  rm -f "$MAILBOX/check-pane" "$MAILBOX/check-pane.tmp"
+}
+
 # Close panes before stopping the bridge: if a close fails, the builder still
 # has its relay. The reviewer closes first, so a failure leaves a working pair.
 close_panes() {
+  close_check_pane
   if [[ -n "$REVIEWER_PANE" ]]; then
     if tandem pane close "$REVIEWER_PANE" >/dev/null; then
       info "closed the reviewer pane $REVIEWER_PANE."

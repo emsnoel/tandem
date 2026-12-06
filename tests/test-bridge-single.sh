@@ -47,8 +47,13 @@ bridge() {
 ready() { local i; for i in $(seq 1 50); do [ -f "$MB/bridge.ready" ] && return 0; sleep 0.1; done; return 1; }
 # exits_within PID: the process ends within 5 s.
 exits_within() { local i; for i in $(seq 1 50); do kill -0 "$1" 2>/dev/null || return 0; sleep 0.1; done; return 1; }
-# bridges: processes whose command line is a bridge on this mailbox.
-bridges() { pgrep -f "tandem-bridge --mailbox $MB" | wc -l | tr -d ' '; }
+# bridges: processes whose command line is a bridge on this mailbox. The
+# check watcher is a forked copy of the bridge, so it shows the same command
+# line. Its pid is in check-watch.pid and it is not a second bridge.
+bridges() {
+  local w; w=$(cat "$MB/check-watch.pid" 2>/dev/null)
+  pgrep -f "tandem-bridge --mailbox $MB" | grep -vx "${w:-0}" | wc -l | tr -d ' '
+}
 
 printf '== a second start on the same mailbox ==\n'
 bridge first; FIRST=$BPID
@@ -72,7 +77,7 @@ printf '\n== a waiting bridge is one process ==\n'
 # bridge on the same mailbox.
 sleep 1
 n=0; for _ in 1 2 3 4 5; do [ "$(bridges)" = 1 ] && n=$((n+1)); sleep 0.3; done
-[ "$n" = 5 ] && ok "ps shows one bridge on the mailbox" || nope "ps showed more than one bridge in $((5-n)) of 5 looks: $(pgrep -fl "tandem-bridge --mailbox $MB")"
+[ "$n" = 5 ] && ok "ps shows one bridge on the mailbox" || nope "ps showed more than one bridge in $((5-n)) of 5 looks: $(pgrep -fl "tandem-bridge --mailbox $MB"; cat "$MB/check-watch.pid" 2>/dev/null)"
 
 printf '\n== a pid file left by a bridge that is gone ==\n'
 pkill -P "$FIRST" 2>/dev/null; kill "$FIRST" 2>/dev/null; wait "$FIRST" 2>/dev/null
@@ -117,7 +122,7 @@ case "$(ps -p "$PAIRED" -o command= 2>/dev/null)" in
 esac
 OUT=$(pair_start)
 has "a second pair reuses it" "$OUT" "relay bridge already running (pid $PAIRED)"
-[ "$(bridges)" = 1 ] && ok "and starts no second bridge" || nope "bridges: $(pgrep -fl "tandem-bridge --mailbox $MB")"
+[ "$(bridges)" = 1 ] && ok "and starts no second bridge" || nope "bridges: $(pgrep -fl "tandem-bridge --mailbox $MB"; cat "$MB/check-watch.pid" 2>/dev/null)"
 
 printf '\n== a bridge started without --planner ==\n'
 pkill -P "$PAIRED" 2>/dev/null; kill "$PAIRED" 2>/dev/null; exits_within "$PAIRED" || nope "the paired bridge did not stop"

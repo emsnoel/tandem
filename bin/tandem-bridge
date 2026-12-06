@@ -35,6 +35,8 @@ done
 . "${_self%/*}/lib/pending.sh"
 # shellcheck source=lib/pane-activity.sh
 . "${_self%/*}/lib/pane-activity.sh"
+# shellcheck source=lib/check-pane.sh
+. "${_self%/*}/lib/check-pane.sh"
 
 MAILBOX=""
 PLANNER_OVERRIDE=""
@@ -116,7 +118,7 @@ for _f in "$MAILBOX"/.fields.*; do
 done
 # The log says when the bridge stops, so a bridge killed with the planner's
 # shell is not mistaken for one that is still delivering.
-trap 'log "stopped"; rm -f "$FIELDS"; release_mailbox' EXIT
+trap 'log "stopped"; rm -f "$FIELDS"; stop_check_watch; release_mailbox' EXIT
 # read_field VAR: the next field into VAR, empty at the end of the input.
 read_field() { IFS= read -r -d '' "$1" || true; }
 # read_message FILE: run `tandem relay read`. A failure, as for a file that is
@@ -147,6 +149,9 @@ fi
 
 # Tells tandem-pair the bridge is up.
 : > "$MAILBOX/bridge.ready"
+# A check runs inside a tick, so the check pane and its label come from a
+# watcher beside the main loop (lib/check-pane.sh).
+start_check_watch
 log "watching $MAILBOX/q -> $PLANNER_NAME (backstop ${BACKSTOP_SECONDS}s)"
 last_wake=""
 while :; do

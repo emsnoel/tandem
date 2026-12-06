@@ -71,6 +71,15 @@ func (c *Controller) runCheckEffect(ctx context.Context, run state.Run, cfg runC
 	if err != nil {
 		return err
 	}
+	req.TaskID, req.Attempt = att.TaskID, att.Ordinal
+	if tasks, err := c.d.State.RunTasks(ctx, run.ID); err == nil {
+		req.TaskCount = len(tasks)
+		for _, t := range tasks {
+			if t.ID == att.TaskID {
+				req.TaskNumber = t.Ordinal
+			}
+		}
+	}
 	res, err := c.d.CheckExecutor(ctx, req)
 	if err != nil {
 		_ = c.d.State.FinishJob(context.WithoutCancel(ctx), req.JobID, "cancelled")

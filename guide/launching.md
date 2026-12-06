@@ -246,9 +246,14 @@ so a name you set by hand stays.
 
 | Pane | Shows | Set by | Cleared when |
 | --- | --- | --- | --- |
-| builder | `task 2/3 · count plan` | the bridge, while a run is running or paused | the run finishes, stops or is archived |
+| builder | `task 2/3 · building`, `task 2/3 · checking`, `task 2/3 · in review` or `task 2/3 · repairing` | the bridge, while a run is running or paused | the run finishes, stops or is archived |
 | planner | `waiting for handback`, or `run paused` | the bridge, while a run is live | the run ends, or `tandem-unpair` runs |
-| reviewer | `reviewing count plan` | `tandem-review`, once the reviewer has the prompt | the verdict is stored or delivered |
+| reviewer | `reviewing task 2/3` | the bridge, while the task is in review. A review started by hand shows `reviewing count plan`, set by `tandem-review` once the reviewer has the prompt | the verdict is stored or delivered |
+
+The builder's text names the phase of the current task. `building` is the first attempt,
+`repairing` is a later one, `checking` is tandem running the check, and `in review` is the
+reviewer working. The plan's name follows when it fits. While the run is paused, or between
+phases, the builder shows `task 2/3 · count plan`.
 
 The plan's name is its file name without the leading date and the `.md`, with each `-` as a
 space, so `2026-11-17-count-plan.md` gives `count plan`. The whole text is cut to 30
@@ -273,6 +278,25 @@ from a sandbox that cannot write the state home. The first line of `tandem-statu
 A checkout id comes from the state registry, and only a real `tandem-pair` run writes one.
 Until then, `tandem-pair --dry-run`, `tandem-status` and `tandem doctor` show `<id>` in its
 place, and the other scripts stop and ask you to run `tandem-pair` in that checkout.
+
+### The check pane
+
+While tandem runs the check, a pane below the reviewer's follows the check's log. It sits
+below the builder's pane when no reviewer pane is known. It opens once the check has run for
+5 seconds, so a quick check never flashes a pane open and shut. Its label is
+`tandem: checking task 2/3 · TASK-ID`, with `· repair 2` added on a repair attempt. The check
+before a run's first task is labelled `tandem: baseline check`.
+
+When the check ends, the label says how it went, such as
+`tandem: task 2/3 check passed · review next` or `tandem: task 2/3 check FAILED`. A passed
+check's pane closes after 5 seconds. A failed check's pane stays for 10 minutes, so you can
+read the log.
+
+tandem records the pane it opened in `.tandem-relay/check-pane` and closes only that pane.
+A pair never has more than one check pane. A new check replaces the old one's. A failure to
+open, label or close the pane never fails a check, a tick, a delivery or a review.
+
+`HERDR_CHECK_PANE=off` stops tandem opening the pane. The builder's `checking` text stays.
 
 ### Setup for each new folder
 
