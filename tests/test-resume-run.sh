@@ -52,10 +52,11 @@ export TANDEM_REAL="$TMP/tandem-real" TANDEM_STATE_HOME="$TMP/state" FAKE="$TMP/
 export TANDEM_DISPATCH_WAIT_S=5
 PATHX="$TMP/bin:$ROOT_DIR/bin:/usr/bin:/bin"
 
-mkrepo() { # mkrepo DIR: a committed repo with a three-task plan, a codex builder and a claude reviewer
+mkrepo() { # mkrepo DIR [ignored]: a repo with a three-task plan, a codex builder and a claude reviewer
   rm -rf "$1"; mkdir -p "$1/.tandem-relay"; git -C "$1" init -q
   git -C "$1" config user.email t@t; git -C "$1" config user.name t
   printf '.tandem-relay/\n' > "$1/.gitignore"
+  [ "${2:-}" != ignored ] || printf '/plan.md\n' >> "$1/.gitignore"
   printf '{"check_command":"true","task_input_budget":0}\n' > "$1/.tandem.json"
   write_builder "$1/.tandem-relay"; write_reviewer "$1/.tandem-relay"
   printf '# Plan\n\n**Goal:** g.\n\n### Task 1: First\n\nfirst thing\n\n### Task 2: Second\n\nsecond thing\n\n### Task 3: Third\n\nthird thing\n' > "$1/plan.md"
@@ -105,15 +106,18 @@ review() {
 }
 # finish_task N: build task N and pass its review, so the next tick accepts it.
 finish_task() { build_task "$1"; review passed; }
-# stop_and_archive RUN: the builder acknowledges the prompt it was sent, then
-# the run is stopped, its open jobs ended and the run archived.
-stop_and_archive() {
-  last_prompt; builder_event "$2" builder_started
-  td tandem build stop --root "$R" >/dev/null 2>&1
+# stop_run TASK: the builder acknowledges the prompt it was sent and stops.
+stop_run() {
+  last_prompt; builder_event "$1" builder_started
+  td tandem build stop --root "$R" >/dev/null 2>&1 || return
   # The stop notice typed into the pane starts a turn, which then ends.
   td tandem build tick --root "$R" >/dev/null 2>&1; fake_set_state idle
-  td tandem build wait --root "$R" --until paused --tick --timeout 5000 >/dev/null 2>&1
-  td tandem state recover --run "$1" --root "$R" >/dev/null 2>&1
+  td tandem build wait --root "$R" --until paused --tick --timeout 5000 >"$TMP/stopped.json" 2>"$TMP/err" &&
+    [ "$(jq -r .pause_code "$TMP/stopped.json")" = stopped ]
+}
+stop_and_archive() {
+  stop_run "$2" || return
+  td tandem state recover --run "$1" --root "$R" >/dev/null 2>&1 || return
   td tandem state archive --run "$1" --root "$R" >/dev/null 2>"$TMP/err"
 }
 task_prompts() { grep -o 'Implement task [0-9]* of [0-9]*' "$FAKE/prompts" 2>/dev/null; }
@@ -166,7 +170,7 @@ has "the check ran" "$OUT" "check passed"
 has "and the resumed run was archived" "$OUT" "archived run $RUN_B"
 
 printf '\n== nothing to resume ==\n'
-R="$TMP/repo2"; mkrepo "$R"; R=$(cd "$R" && pwd -P); : > "$FAKE/prompts"; fake_set_state idle
+R="$TMP/repo2"; mkrepo "$R" ignored; R=$(cd "$R" && pwd -P); : > "$FAKE/prompts"; fake_set_state idle
 OUT=$(handoff --resume); rc=$?
 [ "$rc" -eq 23 ] && ok "a checkout with no archived run of the plan refuses (exit 23)" || nope "no run rc $rc: $OUT"
 has "and says there is no run to resume" "$OUT" "no archived run"
@@ -184,17 +188,36 @@ review changes_requested '[{"severity":"high","path":"work2.txt","disposition":"
 fake_set_state idle; td tandem build tick --root "$R" >/dev/null 2>&1
 last_prompt
 case "$P" in *"Open findings"*) ok "setup: the repair of task 2 was sent" ;; *) nope "setup: no repair prompt: $(td tandem build status --root "$R")" ;; esac
-stop_and_archive "$RUN_A" 2 && ok "setup: the run is stopped mid-repair and archived" || nope "setup: archive: $(cat "$TMP/err")"
+stop_run 2 && ok "setup: the run is stopped mid-repair and still active" || nope "setup: stop: $(cat "$TMP/err")"
+sed 's/^second thing$/second thing. Keep the greeting short./' "$R/plan.md" > "$TMP/edited-plan.md"
+mv "$TMP/edited-plan.md" "$R/plan.md"
+ARCHIVED="$R/.tandem-relay/active-run.$RUN_A.archived.json"
+
+OUT=$(handoff --resume-from latest); rc=$?
+[ "$rc" -eq 1 ] && has "explicit latest refuses while the run is active" "$OUT" "already active" || nope "explicit latest rc $rc: $OUT"
+[ "$(run_id)" = "$RUN_A" ] && [ ! -e "$ARCHIVED" ] && ok "explicit latest leaves the stopped run in place" || nope "explicit latest changed the run"
+
+OUT=$(td env GATE_RC=24 bash -c 'cd "$REPO" && tandem-handoff "$REPO/plan.md" --resume' 2>&1); rc=$?
+[ "$rc" -eq 24 ] && [ "$(run_id)" = "$RUN_A" ] && [ ! -e "$ARCHIVED" ] && ok "a review refusal leaves the stopped run in place" || nope "edited plan gate rc $rc: $OUT"
+
+OUT=$(handoff --resume --dry-run); rc=$?
+[ "$(run_id)" = "$RUN_A" ] && [ ! -e "$ARCHIVED" ] && ok "a dry-run leaves the stopped run in place" || nope "dry-run rc $rc: $OUT"
+
 BEFORE=$(task_prompts | wc -l | tr -d ' ')
 OUT=$(handoff --resume); rc=$?
 RUN_B=$(run_id)
 [ "$rc" -eq 0 ] && [ "$RUN_B" != "$RUN_A" ] && ok "the resume starts a new run" || nope "resume rc $rc: $OUT"
+has "the resume says which run it archived" "$OUT" "archived stopped run $RUN_A so it can be resumed"
+[ -f "$ARCHIVED" ] && ok "the old run's marker was archived" || nope "missing archived marker for $RUN_A"
+ST=$(td tandem build status --root "$R" --json | jq -r '[.tasks[] | select(.accepted) | .id] | join(",")')
+[ "$ST" = task-1 ] && ok "the edited plan carries acceptance of task 1" || nope "accepted tasks after the edit: $ST"
 NEW=$(task_prompts | tail -n +"$((BEFORE+1))")
 [ "$NEW" = "Implement task 2 of 3" ] && ok "it starts at task 2" || nope "prompts after resume: $NEW"
 last_prompt
 has "the prompt belongs to the new run" "$P" "Context: run $RUN_B"
 has "it says the task resumes run $RUN_A" "$P" "resumes run $RUN_A"
 has "and carries the open finding" "$P" "the greeting is missing its full stop"
+has "and uses the edited task text" "$P" "Keep the greeting short."
 has "and names the files the earlier attempt changed" "$P" "work2.txt"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"

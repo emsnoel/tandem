@@ -23,11 +23,17 @@ poll `tandem-status`. tandem types each message into your pane once you are idle
 ## A run that stopped
 
 tandem's note says what stopped the run and the steps to take. `tandem-pause-note --root DIR`
-prints it again. To go on after a stop, follow the note to stop, recover and archive the run,
-then run `tandem-handoff --resume FILE`. It starts at the task the run stopped on and keeps the
-tasks it accepted. A task under repair gets its open findings. It refuses, and starts
-nothing, if the files changed since the run stopped. Tell the user what changed rather than
-discarding it yourself. A plain `tandem-handoff FILE` starts again at task 1.
+prints it again. To go on after a stop:
+
+1. Fix the cause.
+2. If the fix edited the plan, get it reviewed clean with `tandem-review FILE`.
+3. Run `tandem-handoff --resume FILE`. It stops and archives the run itself, keeps the tasks
+   it accepted up to the first one whose text changed, and starts there. A task under repair
+   gets its open findings.
+
+It refuses, and starts nothing, if the files changed since the run stopped. Tell the user
+what changed rather than discarding it yourself. A plain `tandem-handoff FILE` starts again
+at task 1.
 
 ## A relayed question
 

@@ -90,6 +90,27 @@ It always exits 0 and reports one of three outcomes in `status`:
 It takes `--kind`, `--model`, `--effort` and `--autonomy` as overrides, the same way
 `tandem-pair` passes its `--reviewer*` flags.
 
+## Resuming a stopped run
+
+`tandem-handoff --resume` exits 23 and creates nothing when it cannot resume. The message
+says why.
+
+| Refusal | Why | What to do |
+|---|---|---|
+| "this checkout has no archived run of this plan file or plan content" | No archived run built this plan file, and none built a plan with the same text | Hand off without `--resume` to start at task 1 |
+| "run ID built another plan file with different content" (`--resume-from`) | The named run built a different file, and its plan text differs | Name a run of this plan file, or hand off without `--resume-from` |
+| "task ID of run ID no longer has the evidence that accepted it" | A carried task's check or review no longer satisfies acceptance | Hand off without `--resume` to start at task 1 |
+| "the files in the checkout are not the ones run ID left" | The tracked files differ from the run's tree. Editing a tracked plan file does this | Put the files back as the run left them, keep the plan in an untracked folder, or hand off without `--resume` |
+
+`tandem build archive-stopped` prints its refusal and archives nothing.
+
+| Refusal | Why | What to do |
+|---|---|---|
+| "run ID built plan P, not FILE" (exit 1) | The checkout's active run built another plan file | Resume that plan, or archive that run yourself |
+| "run ID is still running. Stop it with tandem build stop, then run this again." (exit 1) | The run is `running`, and a running run is never archived | Stop it, then run the command again |
+| "run ID did not stop within N ms" (exit 23) | The run did not reach pause code `stopped` before `--timeout` | Run `tandem build wait --root DIR --until paused --tick --timeout 120000`, then run the command again |
+| The archive's own refusal (exit 1) | A job or delivery is still open | Do what the message says. This command never settles a delivery |
+
 ## Build settings and leftovers
 
 | Refusal | Why | What to do |

@@ -48,6 +48,20 @@ func TestAFailedCheckGoesBackToTheBuilderAsARepair(t *testing.T) {
 		t.Fatalf("no check certificate for attempt 1: %v", err)
 	}
 	prompt, _ := e.packet(cur)
+	// The prompt's own instructions mention --stuck, so ask for the note.
+	failedParent, err := e.st.GetAttempt(ctx, first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rc, err := e.c.repairFor(ctx, failedParent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"passed the check", "--stuck"} {
+		if strings.Contains(rc.Note, bad) {
+			t.Errorf("the repair of a failed check says %q:\n%s", bad, rc.Note)
+		}
+	}
 	for _, want := range []string{"This is attempt 2", "The check failed on attempt 1", "fresh conversation", "log of ", cert.LogHash, "Files attempt 1 changed: work1.txt"} {
 		if !strings.Contains(prompt, want) {
 			t.Errorf("the repair prompt is missing %q:\n%s", want, prompt)
@@ -106,5 +120,26 @@ func TestAFailedCheckPausesOnlyWhenTheRepairsAreUsedUp(t *testing.T) {
 	e.tick()
 	if e.chk.calls != calls {
 		t.Fatal("a paused run ran the check again; checks must not loop")
+	}
+}
+
+// A repair of an attempt that passed the check but drew a review asking for
+// changes is told to keep the check passing, and to hand back with --stuck
+// rather than undo what the check needs.
+func TestARepairAfterAPassedCheckWarnsAboutUndoingIt(t *testing.T) {
+	t.Parallel()
+	e := newCEnv(t)
+	e.start()
+	e.tick()
+	parent := e.current("task-1")
+	parent.Check, parent.Review = workflow.CheckPassed, workflow.ReviewChangesRequested
+	rc, err := e.c.repairFor(ctx, parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"passed the check", "--stuck"} {
+		if !strings.Contains(rc.Note, want) {
+			t.Errorf("the repair note is missing %q:\n%s", want, rc.Note)
+		}
 	}
 }

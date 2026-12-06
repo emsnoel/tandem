@@ -119,17 +119,19 @@ type StartRequest struct {
 // runConfig is the run's immutable configuration, stored as an artifact named
 // by the run's config hash.
 type runConfig struct {
-	Version        int    `json:"version"`
-	Root           string `json:"root"`
-	PlanPath       string `json:"plan_path"`
-	BuilderKind    string `json:"builder_kind"`
-	BuilderSession string `json:"builder_session"`
-	PlannerKind    string `json:"planner_kind"`
-	PlannerSession string `json:"planner_session"`
-	CheckCommand   string `json:"check_command"`
-	TaskInputLimit int64  `json:"task_input_limit"`
-	RunInputLimit  int64  `json:"run_input_limit"`
-	ContextLimit   int    `json:"context_limit,omitempty"`
+	Version  int    `json:"version"`
+	Root     string `json:"root"`
+	PlanPath string `json:"plan_path"`
+	// ResolvedPlanPath identifies the plan for resume even if PlanPath was an alias.
+	ResolvedPlanPath string `json:"resolved_plan_path,omitempty"`
+	BuilderKind      string `json:"builder_kind"`
+	BuilderSession   string `json:"builder_session"`
+	PlannerKind      string `json:"planner_kind"`
+	PlannerSession   string `json:"planner_session"`
+	CheckCommand     string `json:"check_command"`
+	TaskInputLimit   int64  `json:"task_input_limit"`
+	RunInputLimit    int64  `json:"run_input_limit"`
+	ContextLimit     int    `json:"context_limit,omitempty"`
 	// Collaboration is omitted when empty, so a run without one has the same
 	// configuration, and hash, as before collaborations existed.
 	Collaboration string `json:"collaboration,omitempty"`

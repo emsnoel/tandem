@@ -3,7 +3,6 @@ package controller
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -16,20 +15,20 @@ import (
 
 // CheckPlan validates a plan when the settings for a future run are unknown.
 func CheckPlan(path string) error {
-	_, err := readPlanForPreflight(path)
+	_, _, err := readPlanForPreflight(path)
 	return err
 }
 
-func readPlanForPreflight(path string) (plan.Imported, error) {
-	raw, err := os.ReadFile(path)
+func readPlanForPreflight(path string) (string, plan.Imported, error) {
+	file, err := ReadPlanFile(path)
 	if err != nil {
-		return plan.Imported{}, err
+		return "", plan.Imported{}, err
 	}
-	imp := plan.Import(string(raw))
+	imp := plan.Import(string(file.Contents))
 	if err := imp.Err(); err != nil {
-		return plan.Imported{}, fmt.Errorf("%s: %w", path, err)
+		return "", plan.Imported{}, fmt.Errorf("%s: %w", path, err)
 	}
-	return imp, nil
+	return file.Path, imp, nil
 }
 
 // CheckTaskContext measures every task's first prompt against the context
@@ -44,11 +43,11 @@ func CheckTaskContext(req StartRequest) error {
 	if err != nil {
 		return err
 	}
-	imp, err := readPlanForPreflight(req.PlanPath)
+	planPath, imp, err := readPlanForPreflight(req.PlanPath)
 	if err != nil {
 		return err
 	}
-	cfg := runConfig{Root: root, PlanPath: req.PlanPath, CheckCommand: req.CheckCommand, ContextLimit: req.ContextLimit,
+	cfg := runConfig{Root: root, PlanPath: planPath, CheckCommand: req.CheckCommand, ContextLimit: req.ContextLimit,
 		Settings: settingsFor(req), BuilderHandbackRelay: filepath.Base(paths.Relay(root))}
 	zeroID, zeroHash := strings.Repeat("0", 32), strings.Repeat("0", 64)
 	var over []string

@@ -25,6 +25,7 @@ HANDOFF_LIB="${_self%/*}/lib"
 DRY_RUN=0
 CONTINUE=0
 RESUME_FROM=""
+RESUME_LATEST=0
 CONTEXT_LIMIT_ARG=""
 PLAN_ARG=""
 OVERRIDE_ID=""
@@ -97,9 +98,9 @@ while (( $# )); do
   case "$1" in
     --dry-run) DRY_RUN=1; shift ;;
     --continue) CONTINUE=1; shift ;;
-    --resume) RESUME_FROM=latest; shift ;;
+    --resume) RESUME_FROM=latest; RESUME_LATEST=1; shift ;;
     --resume-from) [[ -n "${2:-}" ]] || die "--resume-from needs a run id."
-                   RESUME_FROM="$2"; shift 2 ;;
+                   RESUME_FROM="$2"; RESUME_LATEST=0; shift 2 ;;
     --context-limit) [[ -n "${2:-}" ]] || die "--context-limit needs a number of bytes."
                      CONTEXT_LIMIT_ARG="$2"; shift 2 ;;
     --override-review) OVERRIDE_ID="${2:-}";     shift 2 ;;
@@ -214,5 +215,12 @@ record_override
 review_gate
 adopt_standing_ruling
 check_planner
+if (( RESUME_LATEST && ! DRY_RUN )); then
+  _archive=$(tandem build archive-stopped --root "$ROOT" --plan "$PLAN_ABS" 2>&1) || die "$_archive"
+  _archive_id=$(printf '%s\n' "$_archive" | sed -n 's/^{"archived":"\([0-9a-f]*\)"}$/\1/p')
+  if [[ -n "$_archive_id" ]]; then
+    info "archived stopped run $_archive_id so it can be resumed"
+  fi
+fi
 start_build
 follow_durable_run
