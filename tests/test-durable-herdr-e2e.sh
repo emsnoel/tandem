@@ -6,7 +6,8 @@
 #   - a second tick types nothing more;
 #   - a blocked agent gets nothing typed and the run says so;
 #   - a stop reaches the working builder as one more message;
-#   - a builder kind with no adapter is refused before any state exists.
+#   - an unknown builder kind is refused before any state exists;
+#   - an OpenCode builder is refused without creating a run marker or typing a prompt.
 set -uo pipefail
 . "$(cd "$(dirname "$0")" && pwd)/lib/records.sh"
 ROOT_DIR=$(cd "$(dirname "$0")/.." && pwd)
@@ -194,13 +195,52 @@ case "$OUT" in "$(printf 'changed\tbuilder\t')"*) hit=1 ;; *) hit=0 ;; esac
 printf '\n== the bridge wakes on events and files, not on a tick ==\n'
 # With a 20 s backstop, a tick within 2 s of a change must come from the watch.
 BLOG="$TMP/bridge.log"
+# With job control enabled, the background job's PID is also its process group ID.
+set -m
 env PATH="$TMP/bin:/usr/bin:/bin" FAKE="$FAKE" REPO="$R4" HERDR_ENV=1 TANDEM_BUILD_ENGINE=durable TANDEM_STATE_HOME="$TMP/state4" \
   HERDR_BRIDGE_BACKSTOP_SECONDS=20 HERDR_BRIDGE_PROMPT_TIMEOUT_MS=3000 "$ROOT_DIR/bin/tandem-bridge" --mailbox "$R4/.tandem-relay" --planner planner >"$BLOG" 2>&1 &
+set +m
 BRIDGE_PID=$!; DRIVER=""
+group_gone() {
+  ps -A -o pgid= | awk -v pgid="$1" '$1 == pgid { found=1 } END { exit found }'
+}
+stop_bridge_groups() {
+  local pgid i members remaining=""
+  for pgid in "$@"; do
+    [ -n "$pgid" ] && kill -TERM -- -"$pgid" 2>/dev/null
+  done
+  # Repeat TERM to catch any child forked while its parent was shutting down.
+  for ((i=0; i<=10; i++)); do
+    remaining=""
+    for pgid in "$@"; do
+      [ -n "$pgid" ] || continue
+      if [ "$i" -eq 10 ]; then
+        if ! members=$(ps -A -o pgid= -o pid= | awk -v pgid="$pgid" '$1 == pgid { printf "%s%s", sep, $2; sep=" " }'); then
+          kill -KILL -- -"$pgid" 2>/dev/null
+          nope "could not list bridge processes for group $pgid during stop_bridge"
+        elif [ -n "$members" ]; then
+          remaining="${remaining:+$remaining }$members"
+          kill -KILL -- -"$pgid" 2>/dev/null
+        fi
+      elif ! group_gone "$pgid"; then
+        remaining=1
+        [ "$i" -gt 0 ] && kill -TERM -- -"$pgid" 2>/dev/null
+      fi
+    done
+    [ -z "$remaining" ] && break
+    [ "$i" -lt 10 ] && sleep 0.5
+  done
+  if [ -n "$remaining" ]; then
+    nope "bridge processes outlived stop_bridge: $remaining"
+  fi
+  for pgid in "$@"; do
+    [ -n "$pgid" ] && wait "$pgid" 2>/dev/null
+  done
+  return 0
+}
 stop_bridge() {
-  [ -n "$DRIVER" ] && { kill "$DRIVER" 2>/dev/null; wait "$DRIVER" 2>/dev/null; DRIVER=""; }
-  [ -n "${BRIDGE_PID:-}" ] || return 0
-  pkill -P "$BRIDGE_PID" 2>/dev/null; kill "$BRIDGE_PID" 2>/dev/null; wait "$BRIDGE_PID" 2>/dev/null; BRIDGE_PID=""
+  stop_bridge_groups "$DRIVER" "$BRIDGE_PID"
+  DRIVER=""; BRIDGE_PID=""
 }
 trap 'stop_bridge; rm -rf "$TMP"' EXIT
 ticks() { grep -c 'tandem-bridge: build tick' "$BLOG" 2>/dev/null || true; }
@@ -209,12 +249,15 @@ N=$(ticks)
 if [ "$N" -lt 1 ]; then
   nope "the bridge never ticked: $(tail -5 "$BLOG" | tr '\n' '|')"
 else
+  set -m
   ( while :; do fake_set_state blocked; sleep 0.1; fake_set_state working; sleep 0.1; done ) &
+  set +m
   DRIVER=$!
   i=0; while [ "$(ticks)" -le "$N" ] && [ "$i" -lt 40 ]; do sleep 0.05; i=$((i+1)); done
   [ "$(ticks)" -gt "$N" ] && ok "the next tick follows a status change within 2 s, under a 20 s backstop" \
     || nope "no tick within 2 s of the status change: $(tail -5 "$BLOG" | tr '\n' '|')"
-  kill "$DRIVER" 2>/dev/null; wait "$DRIVER" 2>/dev/null; DRIVER=""
+  stop_bridge_groups "$DRIVER"
+  DRIVER=""
   fake_set_state working
   # Let the last status flips drain: wait until no tick lands for 1 s.
   settle() {
@@ -262,7 +305,8 @@ tdx build start --plan "$R/plan.md" --root "$R" --builder builder --builder-kind
 rc=$?
 [ "$rc" -eq 20 ] && ok "build start refuses an opencode builder with exit 20" || nope "opencode start: exit $rc"
 grep -q 'agy, claude, codex, copilot' "$TMP/err" && ok "and names the kinds it supports" || nope "no supported kinds named: $(cat "$TMP/err")"
-[ ! -e "$R/.tandem-relay/active-run.json" ] && [ "$(prompts)" -eq 0 ] && ok "and creates no run and types nothing" || nope "state created or a prompt typed"
+[ ! -e "$R/.tandem-relay/active-run.json" ] && ok "and creates no run marker" || nope "created $R/.tandem-relay/active-run.json"
+[ "$(prompts)" -eq 0 ] && ok "and types nothing" || nope "typed $(prompts) prompt(s): $(cat "$FAKE/prompts")"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
