@@ -20,6 +20,22 @@ You are the planner. tandem runs a builder and a reviewer in other panes.
 End your turn. tandem wakes you with the verdict, the handback or a question. Do not
 poll `tandem-status`. tandem types each message into your pane once you are idle.
 
+## After the build finishes
+
+Review the whole feature before you commit. Each task's review saw only that task's
+patch, so no one has yet read the tasks together against the codebase's own rules.
+
+1. Run the user's code-review skill on the branch's changes against the base branch,
+   for example `/code-review` in Claude Code. If the user has no such skill, read the
+   whole diff yourself against the repo's conventions file and its existing patterns.
+2. If the review finds nothing, commit.
+3. If it finds problems, show them to the user. For the ones they want fixed, write a
+   short fix plan, get it reviewed clean with `tandem-review FILE`, and run
+   `tandem-handoff FILE` while the pair is still up. Commit once that build finishes.
+
+Send fixes through the builder, not edits in this pane, so the check and the task
+review see them.
+
 ## A run that stopped
 
 tandem's note says what stopped the run and the steps to take. `tandem-pause-note --root DIR`
