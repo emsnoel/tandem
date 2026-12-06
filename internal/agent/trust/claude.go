@@ -11,7 +11,8 @@ import (
 func init() { Register(claudeProjectTrust{}) }
 
 // claudeProjectTrust reports whether Claude Code's trust dialog has been
-// accepted for a directory. Report only: ~/.claude.json is application state
+// accepted for a directory or any folder above it, the rule Claude Code
+// itself applies. Report only: ~/.claude.json is application state
 // every live session rewrites, so a read-modify-write would race them.
 type claudeProjectTrust struct{}
 
@@ -38,7 +39,7 @@ func (g claudeProjectTrust) Check(cwd string, _ agent.Role, _ Options) agent.Act
 		key = cwd
 	}
 
-	remedy := "run `claude` once in " + key + " and accept the trust dialog, then re-pair. " +
+	remedy := "run `claude` once in " + key + " or a folder above it and accept the trust dialog, then re-pair. " +
 		"tandem will not write ~/.claude.json: Claude Code owns and rewrites it."
 
 	body, err := os.ReadFile(path)
@@ -56,8 +57,15 @@ func (g claudeProjectTrust) Check(cwd string, _ agent.Role, _ Options) agent.Act
 		return set(agent.StatusFailed, "could not parse "+path,
 			"tandem will not repair this file; check it by hand")
 	}
-	if p, ok := doc.Projects[key]; ok && p.HasTrustDialogAccepted {
-		return set(agent.StatusCurrent, "claude already trusts "+key, "")
+	for _, start := range []string{key, filepath.Clean(cwd)} {
+		for dir := start; ; dir = filepath.Dir(dir) {
+			if p, ok := doc.Projects[dir]; ok && p.HasTrustDialogAccepted {
+				return set(agent.StatusCurrent, "claude already trusts "+dir, "")
+			}
+			if filepath.Dir(dir) == dir {
+				break
+			}
+		}
 	}
 	return set(agent.StatusManual, "claude has no accepted trust dialog for "+key, remedy)
 }
