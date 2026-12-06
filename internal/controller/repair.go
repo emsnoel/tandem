@@ -42,7 +42,17 @@ func (c *Controller) repairFor(ctx context.Context, parent workflow.Attempt) (re
 		lead = fmt.Sprintf("This is attempt %d. The check failed on attempt %d; its work is still in the tree. This is a fresh conversation: make the check pass, starting from what follows.",
 			parent.Ordinal+1, parent.Ordinal)
 	}
-	return c.repairNote(ctx, parent, lead)
+	return c.repairNote(ctx, parent, lead+keepCheckPassing(parent))
+}
+
+// keepCheckPassing is the warning added when parent passed the check and the
+// reviewer still asked for changes, so a finding cannot talk the repair into
+// undoing what the check needs. It is empty for any other parent.
+func keepCheckPassing(parent workflow.Attempt) string {
+	if parent.Check != workflow.CheckPassed || parent.Review != workflow.ReviewChangesRequested {
+		return ""
+	}
+	return fmt.Sprintf(" Attempt %d passed the check. Keep it passing. If a finding asks you to undo something the check needs, do not undo it: hand back with --stuck and name the finding and the test that would fail.", parent.Ordinal)
 }
 
 // repairNote is lead, then what parent left open: the end of its failed

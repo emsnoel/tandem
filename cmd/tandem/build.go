@@ -13,7 +13,7 @@ import (
 	"github.com/emsnoel/tandem/internal/exitcode"
 )
 
-const buildUse = "usage: tandem build <start|accept|stop|status|event|tick|wait|recover|review-record|reconcile|usage|budget> --root DIR ...\n       tandem build pause-codes"
+const buildUse = "usage: tandem build <start|accept|stop|archive-stopped|status|event|tick|wait|recover|review-record|reconcile|usage|budget> --root DIR ...\n       tandem build pause-codes"
 
 func cmdBuild(args []string) int {
 	if len(args) == 0 {
@@ -31,6 +31,8 @@ func cmdBuild(args []string) int {
 	switch args[0] {
 	case "start":
 		return cmdBuildStartDurable(args[1:])
+	case "archive-stopped":
+		return cmdBuildArchiveStopped(args[1:])
 	case "event":
 		return cmdBuildEvent(args[1:])
 	case "pause-codes":

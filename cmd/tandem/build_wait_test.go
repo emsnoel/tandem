@@ -20,7 +20,7 @@ func TestWaitForRunReturnsOnAListedState(t *testing.T) {
 		return s, nil
 	}
 	clock := time.Unix(0, 0)
-	v, ok, err := waitForRun(read, nil, []string{"paused", "finished"}, "", 10*time.Second, func() time.Time { return clock }, func(d time.Duration) { clock = clock.Add(d) })
+	v, ok, err := waitForRun(read, nil, runWaitCondition([]string{"paused", "finished"}, ""), 10*time.Second, func() time.Time { return clock }, func(d time.Duration) { clock = clock.Add(d) })
 	if err != nil || !ok || v.State != "paused" {
 		t.Fatalf("v=%+v ok=%v err=%v", v, ok, err)
 	}
@@ -32,7 +32,7 @@ func TestWaitForRunMatchesSentOnTheCurrentAttempt(t *testing.T) {
 		t.Fatal(err)
 	}
 	clock := time.Unix(0, 0)
-	got, ok, err := waitForRun(func() (statusView, error) { return v, nil }, nil, []string{"sent"}, "", time.Second, func() time.Time { return clock }, func(d time.Duration) { clock = clock.Add(d) })
+	got, ok, err := waitForRun(func() (statusView, error) { return v, nil }, nil, runWaitCondition([]string{"sent"}, ""), time.Second, func() time.Time { return clock }, func(d time.Duration) { clock = clock.Add(d) })
 	if err != nil || !ok || got.State != "running" {
 		t.Fatalf("ok=%v err=%v; the unaccepted task's current attempt was sent", ok, err)
 	}
@@ -42,7 +42,7 @@ func TestWaitForRunTimesOutWithTheLastState(t *testing.T) {
 	clock := time.Unix(0, 0)
 	ticks := 0
 	v, ok, err := waitForRun(func() (statusView, error) { return statusView{State: "running"}, nil }, func() error { ticks++; return nil },
-		[]string{"paused"}, "", 2*time.Second, func() time.Time { return clock }, func(d time.Duration) { clock = clock.Add(d) })
+		runWaitCondition([]string{"paused"}, ""), 2*time.Second, func() time.Time { return clock }, func(d time.Duration) { clock = clock.Add(d) })
 	if err != nil || ok || v.State != "running" {
 		t.Fatalf("v=%+v ok=%v err=%v, want a timeout that reports running", v, ok, err)
 	}
@@ -61,11 +61,11 @@ func TestWaitForRunUntilNotReturnsOnAnyOtherState(t *testing.T) {
 	states := []string{"running", "stopping"}
 	i := 0
 	read := func() (statusView, error) { s := statusView{State: states[i]}; i = min(i+1, 1); return s, nil }
-	v, ok, err := waitForRun(read, nil, []string{"sent"}, "running", time.Minute, now, sleep)
+	v, ok, err := waitForRun(read, nil, runWaitCondition([]string{"sent"}, "running"), time.Minute, now, sleep)
 	if err != nil || !ok || v.State != "stopping" {
 		t.Fatalf("v=%+v ok=%v err=%v", v, ok, err)
 	}
-	v, ok, _ = waitForRun(func() (statusView, error) { return statusView{State: "running"}, nil }, nil, []string{"sent"}, "running", time.Second, now, sleep)
+	v, ok, _ = waitForRun(func() (statusView, error) { return statusView{State: "running"}, nil }, nil, runWaitCondition([]string{"sent"}, "running"), time.Second, now, sleep)
 	if ok {
 		t.Fatalf("a running run matched --until-not running: %+v", v)
 	}
@@ -81,7 +81,7 @@ func TestWaitForRunKeepsGoingAfterAFailedRead(t *testing.T) {
 		}
 		return statusView{State: "paused"}, nil
 	}
-	v, ok, err := waitForRun(read, nil, []string{"paused"}, "", time.Minute, now, sleep)
+	v, ok, err := waitForRun(read, nil, runWaitCondition([]string{"paused"}, ""), time.Minute, now, sleep)
 	if err != nil || !ok || v.State != "paused" || reads != 3 {
 		t.Fatalf("v=%+v ok=%v err=%v reads=%d", v, ok, err, reads)
 	}
@@ -91,7 +91,7 @@ func TestWaitForRunReturnsTheReadErrorOnlyAtTheDeadline(t *testing.T) {
 	now, sleep := fakeClock()
 	start := now()
 	reads := 0
-	_, ok, err := waitForRun(func() (statusView, error) { reads++; return statusView{}, errors.New("no run") }, nil, []string{"paused"}, "", 2*time.Second, now, sleep)
+	_, ok, err := waitForRun(func() (statusView, error) { reads++; return statusView{}, errors.New("no run") }, nil, runWaitCondition([]string{"paused"}, ""), 2*time.Second, now, sleep)
 	if ok || err == nil {
 		t.Fatalf("ok=%v err=%v, want the read error", ok, err)
 	}

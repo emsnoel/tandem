@@ -17,9 +17,30 @@ import (
 // event, which moves the run to stopping and queues a cancel message. Nothing
 // is released until the writer is observed to have terminated.
 func (c *Controller) Stop(ctx context.Context, runID string) error {
+	return c.stop(ctx, runID, false)
+}
+
+// StopPaused requests a stop only while the run is paused. A stop that is
+// already underway or complete needs no new request.
+func (c *Controller) StopPaused(ctx context.Context, runID string) error {
+	return c.stop(ctx, runID, true)
+}
+
+func (c *Controller) stop(ctx context.Context, runID string, pausedOnly bool) error {
 	run, cfg, err := c.load(ctx, runID)
 	if err != nil {
 		return err
+	}
+	if pausedOnly {
+		// ApplyWith checks this same run version before it records the stop.
+		switch {
+		case run.State == "stopping" || (run.State == "paused" && run.PauseCode == pauseStopped):
+			return nil
+		case run.State == "running":
+			return fmt.Errorf("run %s is still running. Stop it with tandem build stop, then run this again.", runID)
+		case run.State != "paused":
+			return fmt.Errorf("%w: run %s is %s; only a paused run can be stopped here", workflow.ErrInvalidTransition, runID, run.State)
+		}
 	}
 	if run.State == "finished" {
 		return nil

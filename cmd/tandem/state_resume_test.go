@@ -13,6 +13,23 @@ import (
 	"github.com/emsnoel/tandem/internal/state"
 )
 
+func TestStateResumeAcceptedReadsPlanWithoutState(t *testing.T) {
+	root := initBaselineRepo(t)
+	home := t.TempDir()
+	planPath := filepath.Join(root, "plan.md")
+	for _, bound := range []bool{false, true} {
+		if bound {
+			if _, err := state.ResolveIdentity(root, home); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rc, out, errOut := runCapture(t, "state", "resume-accepted", "--root", root, "--state-home", home, "--plan", planPath)
+		if rc != exitcode.Internal || out != "" || !strings.Contains(errOut, planPath) || !strings.Contains(errOut, "no such file") {
+			t.Fatalf("missing plan (bound=%v): rc %d out %q err %s", bound, rc, out, errOut)
+		}
+	}
+}
+
 func TestStateResumeAccepted(t *testing.T) {
 	// Unbound checkout prints nothing and exits 0.
 	emptyRoot := initBaselineRepo(t)
@@ -105,5 +122,15 @@ func TestStateResumeAccepted(t *testing.T) {
 	rc, out, errOut = runCapture(t, "state", "resume-accepted", "--root", e.root, "--state-home", e.home, "--plan", otherPlan, "--from", "latest")
 	if rc != exitcode.OK || out != "" {
 		t.Fatalf("different plan: rc %d out %q err %s", rc, out, errOut)
+	}
+
+	// Changing task 1 invalidates both its acceptance and task 2's dependency.
+	edited := strings.Replace(planText, "\nfirst\n", "\nrevised first\n", 1)
+	if err := os.WriteFile(e.plan, []byte(edited), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rc, out, errOut = runCapture(t, "state", "resume-accepted", "--root", e.root, "--state-home", e.home, "--plan", e.plan, "--from", runID)
+	if rc != exitcode.OK || out != "" {
+		t.Fatalf("changed prerequisite: rc %d out %q err %s", rc, out, errOut)
 	}
 }

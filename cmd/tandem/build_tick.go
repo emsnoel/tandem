@@ -38,7 +38,7 @@ func cmdBuildTick(args []string, recoverRun bool) int {
 		fmt.Fprintf(os.Stderr, "usage: tandem build %s --root DIR [--state-home DIR] [--observe-agents] [--fields]\n", verb)
 		return exitcode.Usage
 	}
-	out, code, err := tickRun(f, recoverRun, *observe)
+	out, code, err := tickRun(f, recoverRun, *observe, "")
 	switch {
 	case err != nil && out == nil && code == 0:
 		return fail(err)
@@ -60,13 +60,16 @@ func cmdBuildTick(args []string, recoverRun bool) int {
 // an error is a plain failure; ManualGate with an error is a run that needs a
 // person, and the error says why. A tick that fails still reports the run when
 // it can read it, so a pause made in the same pass reaches the planner.
-func tickRun(f durableFlags, recoverRun, observe bool) (*tickOut, int, error) {
+func tickRun(f durableFlags, recoverRun, observe bool, expectedRunID string) (*tickOut, int, error) {
 	d, err := openDurable(f.root, f.home, false)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer d.close()
 	runID := d.run.RunID
+	if expectedRunID != "" && runID != expectedRunID {
+		return nil, 0, fmt.Errorf("run %s is no longer active in %s", expectedRunID, f.root)
+	}
 
 	lock, err := state.OpenLockerNamed(d.id.StateRoot, "tick-"+runID)
 	if err != nil {

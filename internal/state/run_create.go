@@ -360,12 +360,15 @@ func (s *Store) SetRunPausedFor(ctx context.Context, runID, code, jobID, effectI
 }
 
 func (s *Store) setRunState(ctx context.Context, runID, state, pauseCode, jobID, effectID string) error {
+	// A change of state or pause code moves the run's version, so an event that
+	// was checked against the old state cannot commit over the new one.
 	res, err := s.db.ExecContext(ctx, `UPDATE runs SET
+		version=version+CASE WHEN state<>? OR COALESCE(pause_code,'')<>COALESCE(?,'') THEN 1 ELSE 0 END,
 		pause_generation=pause_generation+CASE WHEN ?='paused' AND (state<>'paused' OR COALESCE(pause_code,'')<>?) THEN 1 ELSE 0 END,
 		stop_generation=stop_generation+CASE WHEN ?='stopping' AND state<>'stopping' THEN 1 ELSE 0 END,
 		pause_job_id=?, pause_effect_id=?, state=?, pause_code=?
 		WHERE id=? AND state NOT IN ('finished','archived')`,
-		state, pauseCode, state, nullable(jobID), nullable(effectID), state, nullable(pauseCode), runID)
+		state, nullable(pauseCode), state, pauseCode, state, nullable(jobID), nullable(effectID), state, nullable(pauseCode), runID)
 	if err != nil {
 		return err
 	}

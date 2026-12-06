@@ -27,7 +27,8 @@ PATH="$NOJQ" command -v jq >/dev/null 2>&1 && nope "the test PATH still finds jq
 OUT=$(PATH="$NOJQ" HERDR_CONFIG_PATH="$TMP/herdr/config.toml" TANDEM_SHARE_DIR="$TMP/share" TANDEM_SKILL_HOMES="$TMP/home" \
         "$ROOT/install.sh" --from-source "$DEST" 2>&1); RC=$?
 [ "$RC" -eq 0 ] && ok "install.sh --from-source succeeds with no jq" || nope "install.sh --from-source with no jq (rc $RC): $OUT"
-case "$OUT" in *jq*) nope "install.sh mentions jq: $OUT" ;; *) ok "install.sh does not mention jq" ;; esac
+# The random temp dir name can contain "jq" by chance, so drop it first.
+case "${OUT//"$TMP"/}" in *jq*) nope "install.sh mentions jq: $OUT" ;; *) ok "install.sh does not mention jq" ;; esac
 [ -x "$DEST/tandem" ] && ok "it built the binary" || nope "it built no binary"
 
 # The installed commands run with no jq too.

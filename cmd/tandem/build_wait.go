@@ -71,29 +71,30 @@ func writeStatusFields(w io.Writer, out statusDurableOut) int {
 	return exitcode.OK
 }
 
-func (v statusView) matches(until []string, untilNot string) bool {
-	if untilNot != "" && v.State != untilNot {
-		return true
-	}
-	for _, u := range until {
-		if u == "sent" {
-			if v.dispatch() == "sent" {
-				return true
-			}
-		} else if v.State == u {
+func runWaitCondition(until []string, untilNot string) func(statusView) bool {
+	return func(v statusView) bool {
+		if untilNot != "" && v.State != untilNot {
 			return true
 		}
+		for _, u := range until {
+			if u == "sent" {
+				if v.dispatch() == "sent" {
+					return true
+				}
+			} else if v.State == u {
+				return true
+			}
+		}
+		return false
 	}
-	return false
 }
 
-// waitForRun checks the run every waitInterval until its state is one of
-// until, the current attempt was sent (for "sent"), or its state is not
-// untilNot (when set), or the timeout passes. It returns the last view it read
+// waitForRun checks the run every waitInterval until it matches or the
+// timeout passes. It returns the last view it read
 // and whether that view matched. A failed read counts as not matched yet; its
 // error is returned only if the last read before the deadline also failed. The
 // last check happens at the deadline.
-func waitForRun(read func() (statusView, error), tick func() error, until []string, untilNot string, timeout time.Duration, now func() time.Time, sleep func(time.Duration)) (statusView, bool, error) {
+func waitForRun(read func() (statusView, error), tick func() error, matches func(statusView) bool, timeout time.Duration, now func() time.Time, sleep func(time.Duration)) (statusView, bool, error) {
 	deadline := now().Add(timeout)
 	var last statusView
 	for {
@@ -103,14 +104,14 @@ func waitForRun(read func() (statusView, error), tick func() error, until []stri
 		v, err := read()
 		if err == nil {
 			last = v
-			if v.matches(until, untilNot) {
+			if matches(v) {
 				return v, true, nil
 			}
 		}
 		if !now().Before(deadline) {
 			return last, false, err
 		}
-		sleep(waitInterval)
+		sleep(min(waitInterval, deadline.Sub(now())))
 	}
 }
 
@@ -157,7 +158,7 @@ func cmdBuildWait(args []string) int {
 	if *tick {
 		seen := map[string]bool{}
 		tk = func() error {
-			_, _, err := tickRun(f, false, false)
+			_, _, err := tickRun(f, false, false, "")
 			if err != nil && !seen[err.Error()] {
 				seen[err.Error()] = true
 				fmt.Fprintln(os.Stderr, "tandem build wait: tick:", err)
@@ -165,7 +166,7 @@ func cmdBuildWait(args []string) int {
 			return err
 		}
 	}
-	_, ok, err := waitForRun(read, tk, until, *untilNot, time.Duration(*timeoutMS)*time.Millisecond, time.Now, time.Sleep)
+	_, ok, err := waitForRun(read, tk, runWaitCondition(until, *untilNot), time.Duration(*timeoutMS)*time.Millisecond, time.Now, time.Sleep)
 	if err != nil {
 		return fail(err)
 	}

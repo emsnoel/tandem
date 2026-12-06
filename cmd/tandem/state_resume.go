@@ -8,9 +8,9 @@ import (
 	"os"
 	"strings"
 
+	"github.com/emsnoel/tandem/internal/artifact"
 	"github.com/emsnoel/tandem/internal/controller"
 	"github.com/emsnoel/tandem/internal/exitcode"
-	"github.com/emsnoel/tandem/internal/plan"
 	"github.com/emsnoel/tandem/internal/state"
 )
 
@@ -34,12 +34,10 @@ func cmdStateResumeAccepted(args []string) int {
 	if err != nil {
 		return fail(err)
 	}
-	raw, err := os.ReadFile(*planPath)
+	file, err := controller.ReadPlanFile(*planPath)
 	if err != nil {
 		return fail(err)
 	}
-	planHash := plan.Hash(string(raw))
-
 	id, bound, err := state.LookupIdentity(cwd, f.home)
 	if err != nil {
 		return fail(err)
@@ -57,33 +55,16 @@ func cmdStateResumeAccepted(args []string) int {
 	}
 	defer s.Close()
 
-	runID := *from
-	if runID == "" || runID == controller.ResumeLatest {
-		found, ok, err := s.LatestArchivedRun(ctx, planHash)
-		if err != nil {
-			return fail(err)
-		}
-		if !ok {
-			return exitcode.OK
-		}
-		runID = found
-	} else {
-		r, err := s.GetRun(ctx, runID)
-		if err != nil || r.State != "archived" || r.PlanHash != planHash {
-			return exitcode.OK
-		}
-		runID = r.ID
+	if *from == "" {
+		*from = controller.ResumeLatest
 	}
-
-	tasks, err := s.RunTasks(ctx, runID)
+	art, err := artifact.Open(id.StateRoot)
 	if err != nil {
 		return fail(err)
 	}
-	var accepted []string
-	for _, t := range tasks {
-		if t.AcceptedAttemptID != "" {
-			accepted = append(accepted, t.ID)
-		}
+	accepted, err := controller.ResumeAccepted(ctx, s, art, *from, file)
+	if err != nil {
+		return fail(err)
 	}
 	if len(accepted) > 0 {
 		fmt.Println(strings.Join(accepted, ","))

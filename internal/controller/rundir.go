@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -9,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/emsnoel/tandem/internal/state"
 )
 
 // ActiveRun is the marker that a relay carries a run. Its presence is
@@ -45,6 +48,16 @@ func RunDir(relay, runID string) string { return filepath.Join(relay, "durable",
 // InitRunDir creates a run's mailbox directories and manifest, then writes the
 // active-run marker last, so the marker means the run is ready.
 func InitRunDir(relay string, run ActiveRun, manifest RunManifest) (string, error) {
+	unlock, err := LockActiveRun(context.Background(), relay)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	return InitRunDirLocked(relay, run, manifest)
+}
+
+// InitRunDirLocked is InitRunDir for a caller that already holds LockActiveRun.
+func InitRunDirLocked(relay string, run ActiveRun, manifest RunManifest) (string, error) {
 	if !idPattern.MatchString(run.RunID) || !idPattern.MatchString(run.ProjectID) {
 		return "", errors.New("run and project ids must be 32 lowercase hex characters")
 	}
@@ -76,6 +89,16 @@ func InitRunDir(relay string, run ActiveRun, manifest RunManifest) (string, erro
 		return "", err
 	}
 	return dir, atomicWrite(relay, ActiveRunFile, append(body, '\n'))
+}
+
+// LockActiveRun serializes marker publication and archival in one relay,
+// even when callers select different state homes.
+func LockActiveRun(ctx context.Context, relay string) (state.Unlock, error) {
+	locker, err := state.OpenLockerNamed(relay, "active-run")
+	if err != nil {
+		return nil, err
+	}
+	return locker.LockExclusive(ctx)
 }
 
 // ReadActiveRun returns the relay's durable-run marker, or nil when there is

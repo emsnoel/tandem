@@ -3,7 +3,6 @@ package controller
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -33,6 +32,14 @@ func (c *Controller) Start(ctx context.Context, req StartRequest) (string, error
 	if err != nil {
 		return "", err
 	}
+	// The marker lock covers the active-run check, the run's creation and the
+	// marker write, so two starts cannot both create a run.
+	relay := paths.Relay(root)
+	unlockMarker, err := LockActiveRun(ctx, relay)
+	if err != nil {
+		return "", err
+	}
+	defer unlockMarker()
 	if err := validateReviewOptions(req); err != nil {
 		return "", err
 	}
@@ -50,11 +57,11 @@ func (c *Controller) Start(ctx context.Context, req StartRequest) (string, error
 			return "", err
 		}
 	}
-	raw, err := os.ReadFile(req.PlanPath)
+	file, err := ReadPlanFile(req.PlanPath)
 	if err != nil {
 		return "", err
 	}
-	imp := plan.Import(string(raw))
+	imp := plan.Import(string(file.Contents))
 	if err := imp.Err(); err != nil {
 		return "", fmt.Errorf("%s: %w", req.PlanPath, err)
 	}
@@ -69,7 +76,7 @@ func (c *Controller) Start(ctx context.Context, req StartRequest) (string, error
 		return "", err
 	}
 
-	planHash, err := c.put(ctx, string(raw))
+	planHash, err := c.put(ctx, string(file.Contents))
 	if err != nil {
 		return "", err
 	}
@@ -117,12 +124,19 @@ func (c *Controller) Start(ctx context.Context, req StartRequest) (string, error
 			DependsOn: spec.DependsOn})
 	}
 
-	resume, rc, err := c.applyResume(ctx, req, planHash, start.Hash, policyHash, tasks)
+	resume, rc, err := c.applyResume(ctx, req, file.ResolvedPath, planHash, start.Hash, policyHash, tasks)
 	if err != nil {
 		return "", err
 	}
-	relay := paths.Relay(root)
-	cfgHash, err := c.putJSON(ctx, runConfig{Version: 1, Root: root, PlanPath: req.PlanPath, BuilderKind: req.BuilderKind,
+	if active, err := ReadActiveRun(relay); err != nil {
+		return "", err
+	} else if active != nil {
+		// A marker whose run is archived was left behind and is replaced below.
+		if prior, err := c.d.State.GetRun(ctx, active.RunID); err != nil || prior.State != "archived" {
+			return "", fmt.Errorf("%w: a run (%s) is already active in %s; `tandem build recover` continues it, `tandem build stop` ends it", workflow.ErrBusy, active.RunID, relay)
+		}
+	}
+	cfgHash, err := c.putJSON(ctx, runConfig{Version: 1, Root: root, PlanPath: file.Path, ResolvedPlanPath: file.ResolvedPath, BuilderKind: req.BuilderKind,
 		BuilderSession: req.BuilderSession, PlannerKind: "planner", PlannerSession: req.PlannerSession, CheckCommand: req.CheckCommand,
 		TaskInputLimit: req.TaskInputLimit, RunInputLimit: req.RunInputLimit, ContextLimit: req.ContextLimit,
 		Collaboration: req.Collaboration, ReviewProtocol: req.ReviewProtocol, ReviewDelivery: req.ReviewDelivery,
@@ -159,7 +173,7 @@ func (c *Controller) Start(ctx context.Context, req StartRequest) (string, error
 	for _, t := range tasks {
 		manifest.Tasks = append(manifest.Tasks, ManifestTask{Ordinal: t.Ordinal, ID: t.ID})
 	}
-	if _, err := InitRunDir(relay, ActiveRun{RunID: runID, ProjectID: run.ProjectID}, manifest); err != nil {
+	if _, err := InitRunDirLocked(relay, ActiveRun{RunID: runID, ProjectID: run.ProjectID}, manifest); err != nil {
 		return runID, err
 	}
 	if recoveryHash != "" {

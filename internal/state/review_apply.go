@@ -193,7 +193,7 @@ func resolveReviewPrompt(ctx context.Context, tx *dbTx, nowMS int64, runID, jobI
 			}
 		}
 	}
-	out, err := tx.conn.ExecContext(ctx, `UPDATE runs SET state='running', pause_code=NULL, pause_job_id=NULL, pause_effect_id=NULL
+	out, err := tx.conn.ExecContext(ctx, `UPDATE runs SET version=version+1, state='running', pause_code=NULL, pause_job_id=NULL, pause_effect_id=NULL
 		WHERE id=? AND state='paused' AND pause_code='review_unknown'
 		AND (pause_job_id=? OR (pause_job_id IS NULL AND pause_effect_id=?))`, runID, jobID, effectID)
 	if err != nil {

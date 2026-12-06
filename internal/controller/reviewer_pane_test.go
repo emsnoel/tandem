@@ -349,7 +349,11 @@ func TestRunConfigRecordsTheReviewerPane(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"version":1,"root":"` + cfg.Root + `","plan_path":"` + e.plan + `","builder_kind":"codex","builder_session":"builder-session",` +
+	planPath, err := filepath.EvalSymlinks(e.plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"version":1,"root":"` + cfg.Root + `","plan_path":"` + e.plan + `","resolved_plan_path":"` + planPath + `","builder_kind":"codex","builder_session":"builder-session",` +
 		`"planner_kind":"planner","planner_session":"planner-session","check_command":"true","task_input_limit":0,"run_input_limit":0,` +
 		`"reviewer_kind":"claude","reviewer_session":"reviewer-session","builder_handback_relay":".tandem-relay"}` + "\n"
 	if string(raw) != want {

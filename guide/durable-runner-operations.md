@@ -337,14 +337,24 @@ Stop every run first.
 
 ## Resuming a stopped run
 
-A run that stopped part way can go on from where it stopped. Stop it, end its open jobs and
-archive it, as above. Then hand the same plan off with `--resume`:
+A run that stopped part way can go on from where it stopped. Fix the cause, then hand the
+plan off with `--resume`:
 
     tandem-handoff --resume PLAN
     tandem-handoff --resume-from RUN PLAN    # a named archived run instead of the latest
 
-`--resume` picks the most recently archived run of the plan in this checkout. The new run
-carries every task that run accepted, so no prompt is typed for them. Its task rows name the
+`--resume` stops, recovers and archives the checkout's stopped run of the same plan file
+itself, with `tandem build archive-stopped`, after the review gate passes. It never settles a
+delivery, so an open delivery still refuses the archive. Then it takes the most recently
+archived run of that plan file in this checkout, whatever the plan's text was. The new run
+carries every task that run accepted, up to the first one whose text changed. A task
+is also built again when a task it depends on is built again. A plan with no `Depends-On`
+lines makes each task depend on the one before it, so the unchanged prefix is carried. No
+prompt is typed for the carried tasks.
+
+`--resume-from RUN` behaves as before, apart from accepting an archived run of an earlier
+version of the same plan file. It never stops or archives anything, so archive the run
+first, as above. Its task rows name the
 attempts that were accepted, and their check, review and waivers are the same rows, read in
 place. `tandem-unpair` signs those tasks off on that evidence. `tandem build status` shows
 the run it resumed as `resumed_from`, and each carried task with `carried_from`.
@@ -352,11 +362,22 @@ the run it resumed as `resumed_from`, and each carried task with `carried_from`.
 A task the run was repairing starts with the open findings. The new attempt's prompt holds
 the reviewer's open findings, or the end of the failed check's log, and the files the earlier
 attempt changed, as a repair's prompt would. It is attempt 1 of the new run, so the task has
-its full 3 attempts again.
+its full 3 attempts again. Open findings are kept only when their task is still in the plan
+and every task it depends on is carried. Otherwise they are dropped, and the start note says
+why.
+
+Two notes on editing the plan:
+
+- An edited plan needs a clean review first. The review gate is the same with or without
+  `--resume`.
+- A tracked plan file that is edited changes the tree, so it cannot be resumed. Keep plans in
+  an untracked folder such as the default `docs/plans`.
 
 The resume refuses, exit 23, and creates nothing, unless all of these hold:
 
-- the run is archived, and built a plan with exactly the same text;
+- the run is archived, and built the same plan file (or a plan with the same text, if the
+  file was moved);
+- a carried task's text is unchanged, and so is every task it depends on;
 - the check command is the one the run used;
 - each carried task's check and review (or waivers) still satisfy acceptance for the tree
   it was accepted on, and the patch and tree it was accepted on are intact;
