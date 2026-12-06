@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -436,5 +437,51 @@ func TestStartAndRecordCheckPersistThroughTheTrustedPath(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestCheckRecordsRunningAndLastStatus(t *testing.T) {
+	t.Parallel()
+	root, art, _ := repo(t)
+	relay := filepath.Join(root, ".tandem-relay")
+	if err := os.MkdirAll(relay, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	req := CheckRequest{AttemptID: hex32(901), JobID: hex32(902), Root: root, Command: "sleep 1",
+		TaskID: "task-1", TaskNumber: 1, TaskCount: 2, Attempt: 1}
+	done := make(chan error, 1)
+	go func() { _, err := NewCheckExecutor(art)(ctx, req); done <- err }()
+
+	running := filepath.Join(relay, "check-running.json")
+	var raw []byte
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if b, err := os.ReadFile(running); err == nil {
+			raw = b
+			break
+		}
+	}
+	var r check.Running
+	if err := json.Unmarshal(raw, &r); err != nil {
+		t.Fatalf("check-running.json was not written during the check: %v", err)
+	}
+	if r.Kind != "task" || r.TaskID != "task-1" || r.TaskNumber != 1 || r.TaskCount != 2 || r.LogPath != filepath.Join(art.ScratchDir(), req.JobID+".log") {
+		t.Fatalf("unexpected running record: %+v", r)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(running); !os.IsNotExist(err) {
+		t.Fatalf("check-running.json should be gone after the check: %v", err)
+	}
+	b, err := os.ReadFile(filepath.Join(relay, "check-last.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f check.Finished
+	if err := json.Unmarshal(b, &f); err != nil {
+		t.Fatal(err)
+	}
+	if !f.Passed || f.LogPath != r.LogPath || f.AttemptID != req.AttemptID {
+		t.Fatalf("unexpected last record: %+v", f)
 	}
 }

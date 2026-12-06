@@ -83,7 +83,12 @@ func cmdGateBaselineCheck(args []string) int {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
+	started := time.Now()
+	check.Begin(*relay, check.Running{Kind: "baseline", Command: *command, LogPath: logPath, StartedMS: started.UnixMilli()})
 	res, err := check.Run(ctx, *root, *command, nil, logPath)
+	now := time.Now()
+	check.End(*relay, check.Finished{Kind: "baseline", LogPath: logPath, Passed: err == nil && res.Exit == 0 && !res.TimedOut,
+		ExitCode: res.Exit, ElapsedMS: now.Sub(started).Milliseconds(), FinishedMS: now.UnixMilli()})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "tandem gate baseline-check:", err)
 		return exitcode.Internal

@@ -10,6 +10,7 @@ import (
 	"github.com/emsnoel/tandem/internal/controller"
 	"github.com/emsnoel/tandem/internal/exitcode"
 	"github.com/emsnoel/tandem/internal/vcs"
+	"github.com/emsnoel/tandem/internal/workflow"
 )
 
 type attemptOut struct {
@@ -34,19 +35,24 @@ type taskOut struct {
 }
 
 type statusDurableOut struct {
-	Engine         string    `json:"engine"`
-	RunID          string    `json:"run_id"`
-	State          string    `json:"state"`
-	PauseCode      string    `json:"pause_code,omitempty"`
-	PauseReason    string    `json:"pause_reason,omitempty"`
-	Task           string    `json:"task,omitempty"`
-	Builder        string    `json:"builder,omitempty"`
-	Reviewer       string    `json:"reviewer,omitempty"`
-	Plan           string    `json:"plan,omitempty"`
-	Collaboration  string    `json:"collaboration,omitempty"`
-	ResumedFrom    string    `json:"resumed_from,omitempty"`
-	TaskNumber     int       `json:"task_number,omitempty"`
-	TaskCount      int       `json:"task_count"`
+	Engine        string `json:"engine"`
+	RunID         string `json:"run_id"`
+	State         string `json:"state"`
+	PauseCode     string `json:"pause_code,omitempty"`
+	PauseReason   string `json:"pause_reason,omitempty"`
+	Task          string `json:"task,omitempty"`
+	Builder       string `json:"builder,omitempty"`
+	Reviewer      string `json:"reviewer,omitempty"`
+	Plan          string `json:"plan,omitempty"`
+	Collaboration string `json:"collaboration,omitempty"`
+	ResumedFrom   string `json:"resumed_from,omitempty"`
+	TaskNumber    int    `json:"task_number,omitempty"`
+	TaskCount     int    `json:"task_count"`
+	// Attempt is the current attempt's number, 0 when no task is open.
+	Attempt int `json:"attempt,omitempty"`
+	// Phase is what a running run is doing: building, checking, reviewing or
+	// repairing. It is empty when the run is not running.
+	Phase          string    `json:"phase,omitempty"`
 	TaskInputLimit int64     `json:"task_input_limit"`
 	RunInputLimit  int64     `json:"run_input_limit"`
 	Tasks          []taskOut `json:"tasks"`
@@ -123,6 +129,7 @@ func durableStatus(d *openRun) (statusDurableOut, error) {
 			if a.Current {
 				if out.Task == "" && !to.Accepted {
 					out.Task, out.TaskNumber = t.ID, i+1
+					out.Attempt, out.Phase = a.Ordinal, attemptPhase(run.State, a)
 				}
 				rejection = latestRejection[a.ID]
 				if run.PauseJobID == "" && rejection != "" {
@@ -149,13 +156,32 @@ func durableStatus(d *openRun) (statusDurableOut, error) {
 	return out, nil
 }
 
+// attemptPhase names what a running run does with attempt a. Any other run
+// state has no phase.
+func attemptPhase(runState string, a workflow.Attempt) string {
+	if runState != "running" {
+		return ""
+	}
+	switch {
+	case a.Implementation != workflow.ImplementationSubmitted && a.Ordinal > 1:
+		return "repairing"
+	case a.Implementation != workflow.ImplementationSubmitted:
+		return "building"
+	case a.Check == workflow.CheckPending || a.Check == workflow.CheckRunning:
+		return "checking"
+	case a.Check == workflow.CheckPassed && (a.Review == workflow.ReviewPending || a.Review == workflow.ReviewRunning):
+		return "reviewing"
+	}
+	return ""
+}
+
 func cmdBuildStatusDurable(args []string) int {
 	fs := flag.NewFlagSet("build status", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	var f durableFlags
 	f.register(fs)
 	asJSON := fs.Bool("json", false, "print the status as one JSON object")
-	asFields := fs.Bool("fields", false, "print NUL-separated fields for bash (state, pause_code, dispatch, pause_reason, task, builder, reviewer, plan, collaboration, task_number, task_count)")
+	asFields := fs.Bool("fields", false, "print NUL-separated fields for bash (state, pause_code, dispatch, pause_reason, task, builder, reviewer, plan, collaboration, task_number, task_count, attempt, phase)")
 	if err := fs.Parse(args); err != nil {
 		return exitcode.Usage
 	}

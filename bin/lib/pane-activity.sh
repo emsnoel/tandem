@@ -33,18 +33,35 @@ with_plan() {
   printf '%s%s' "$1" "$(plan_short "$2" $(( ACTIVITY_MAX - ${#1} )))"
 }
 
-# run_activity STATE NUMBER COUNT PLAN: set ACT_BUILDER and ACT_PLANNER for a
-# run in STATE on task NUMBER of COUNT. A run that is neither running nor
-# paused has no work left, so both are empty.
+# run_activity STATE NUMBER COUNT PLAN [PHASE]: set ACT_BUILDER, ACT_PLANNER
+# and ACT_REVIEWER for a run in STATE on task NUMBER of COUNT. A run that is
+# neither running nor paused has no work left, so all three are empty. With a
+# PHASE the builder's text names it, "task 2/4 · checking", and keeps the plan
+# when there is room under ACTIVITY_MAX. The reviewer has text only while the
+# phase is reviewing.
 run_activity() {
-  ACT_BUILDER=""; ACT_PLANNER=""
+  local phase="${5:-}" word="" text=""
+  ACT_BUILDER=""; ACT_PLANNER=""; ACT_REVIEWER=""
   case "$1" in
     running) ACT_PLANNER="waiting for handback" ;;
     paused)  ACT_PLANNER="run paused" ;;
     *)       return 0 ;;
   esac
   if [[ -n "$2" && -n "$3" ]]; then
-    ACT_BUILDER=$(with_plan "task $2/$3 · " "$4")
+    [[ "$1" != running ]] && phase=""
+    case "$phase" in
+      building)  word="building" ;;
+      checking)  word="checking" ;;
+      reviewing) word="in review"; ACT_REVIEWER="reviewing task $2/$3" ;;
+      repairing) word="repairing" ;;
+    esac
+    if [[ -n "$word" ]]; then
+      text="task $2/$3 · $word"
+      ACT_BUILDER=$(with_plan "$text · " "$4")
+      if [[ "$ACT_BUILDER" == "$text · " ]]; then ACT_BUILDER="$text"; fi
+    else
+      ACT_BUILDER=$(with_plan "task $2/$3 · " "$4")
+    fi
   else
     ACT_BUILDER=$(with_plan "" "$4")
   fi
@@ -86,19 +103,33 @@ activity_sync() {
   return 0
 }
 
-# show_run_activity RUN: label the builder and the planner with RUN's task and
-# plan, or clear them when RUN is empty. tandem-bridge calls it once a pass, so
-# it reads the run's status and calls Herdr only when a text changes. The
-# status fields are state, code, dispatch, reason, task, builder, reviewer,
-# plan, collaboration, task number and task count. It needs FIELDS and
-# read_field from tandem-bridge.
-show_run_activity() {
-  local state="" plan="" num="" count="" _
-  if [[ -n "$1" ]] && tandem build status --root "$(dirname "$MAILBOX")" --fields >"$FIELDS" 2>/dev/null; then
-    { read_field state; read_field _; read_field _; read_field _; read_field _; read_field _; read_field _
-      read_field plan; read_field _; read_field num; read_field count; } <"$FIELDS"
+# reviewer_activity NAME TEXT: show TEXT on the reviewer NAME's pane, or clear
+# the label when TEXT is empty. A clear only removes a label this file set
+# ("reviewing task N/M"), so a plan review's label from tandem-review stays.
+reviewer_activity() {
+  local last=""
+  [[ "$1" =~ ^[A-Za-z0-9_-]+$ ]] || return 0
+  if [[ -z "$2" ]]; then
+    last=$(cat "$MAILBOX/activity/$1" 2>/dev/null) || last=""
+    [[ "$last" == "reviewing task "* ]] || return 0
   fi
-  run_activity "$state" "$num" "$count" "$plan"
+  activity_sync "$1" "$2"
+}
+
+# show_run_activity RUN: label the builder, the reviewer and the planner with
+# what RUN does, or clear them when RUN is empty. tandem-bridge calls it once
+# a pass, so it reads the run's status and calls Herdr only when a text
+# changes. The status fields are state, code, dispatch, reason, task, builder,
+# reviewer, plan, collaboration, task number, task count, attempt and phase. It
+# needs FIELDS and read_field from tandem-bridge.
+show_run_activity() {
+  local state="" plan="" num="" count="" reviewer="" phase="" _
+  if [[ -n "$1" ]] && tandem build status --root "$(dirname "$MAILBOX")" --fields >"$FIELDS" 2>/dev/null; then
+    { read_field state; read_field _; read_field _; read_field _; read_field _; read_field _; read_field reviewer
+      read_field plan; read_field _; read_field num; read_field count; read_field _; read_field phase; } <"$FIELDS"
+  fi
+  run_activity "$state" "$num" "$count" "$plan" "$phase"
   activity_sync "$BUILDER_NAME" "$ACT_BUILDER"
   activity_sync "$PLANNER_NAME" "$ACT_PLANNER"
+  reviewer_activity "${REVIEWER_NAME:-$reviewer}" "$ACT_REVIEWER"
 }

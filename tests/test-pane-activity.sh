@@ -52,7 +52,8 @@ export PATH="$TMP/bin:$PATH"
 
 # status STATE NUMBER COUNT PLAN: write the run's status fields.
 STATUS="$TMP/status"; export STATUS
-status() { printf '%s\n' "$1" "" "" "" task-x builder reviewer "$4" "" "$2" "$3" > "$STATUS"; }
+# An optional fifth word is the phase.
+status() { printf '%s\n' "$1" "" "" "" task-x builder reviewer "$4" "" "$2" "$3" "1" "${5:-}" > "$STATUS"; }
 
 echo "--- plan names ---"
 # shellcheck source=../bin/lib/pane-activity.sh
@@ -74,6 +75,40 @@ eq "and the planner" "$ACT_PLANNER" ""
 run_activity running 12 14 2026-11-17-a-very-long-plan-name-that-goes-on-and-on.md
 [ "$(printf '%s' "$ACT_BUILDER" | LC_ALL=en_US.UTF-8 wc -m | tr -d ' ')" -le 30 ] \
   && ok "the text fits in 30 characters ($ACT_BUILDER)" || nope "the text is too long: $ACT_BUILDER"
+
+echo "--- phases ---"
+run_activity running 2 4 docs/2026-11-17-count-plan.md building
+eq "building" "$ACT_BUILDER" "task 2/4 · building · count pl"
+run_activity running 2 4 "" checking
+eq "checking" "$ACT_BUILDER" "task 2/4 · checking"
+run_activity running 2 4 docs/2026-11-17-count-plan.md reviewing
+eq "reviewing shows as in review" "$ACT_BUILDER" "task 2/4 · in review · count p"
+eq "and the reviewer names the task" "$ACT_REVIEWER" "reviewing task 2/4"
+run_activity running 2 4 docs/2026-11-17-count-plan.md repairing
+eq "repairing" "$ACT_BUILDER" "task 2/4 · repairing · count p"
+run_activity running 2 4 docs/2026-11-17-count-plan.md checking
+eq "no reviewer text outside review" "$ACT_REVIEWER" ""
+run_activity running 12 14 docs/2026-11-17-count-plan.md repairing
+[ "${#ACT_BUILDER}" -le 30 ] && ok "a phase text fits in 30 characters ($ACT_BUILDER)" || nope "phase text too long: $ACT_BUILDER"
+run_activity paused 2 4 docs/2026-11-17-count-plan.md checking
+eq "a paused run shows no phase" "$ACT_BUILDER" "task 2/4 · count plan"
+
+echo "--- the reviewer's label ---"
+MAILBOX="$TMP/relay2"; mkdir -p "$MAILBOX"
+FIELDS="$TMP/fields"
+read_field() { IFS= read -r -d '' "$1" || true; }
+BUILDER_NAME=builder; PLANNER_NAME=planner
+status running 2 4 docs/2026-11-17-count-plan.md reviewing
+: > "$CALLS"; show_run_activity r1
+logged "the builder is in review" "pane report-metadata w1:builder --source tandem --token activity=task 2/4 · in review · count p"
+logged "the reviewer names the task" "pane report-metadata w1:reviewer --source tandem --token activity=reviewing task 2/4"
+status running 2 4 docs/2026-11-17-count-plan.md building
+: > "$CALLS"; show_run_activity r1
+logged "after review the reviewer's label is cleared" "pane report-metadata w1:reviewer --source tandem --clear-token activity"
+mkdir -p "$MAILBOX/activity"; printf 'reviewing count plan\n' > "$MAILBOX/activity/reviewer"
+: > "$CALLS"; show_run_activity ""
+unlogged "a plan review's label is left alone" "w1:reviewer"
+rm -rf "$MAILBOX/activity"
 
 echo "--- the bridge's pass writes only what changed ---"
 MAILBOX="$TMP/relay"; mkdir -p "$MAILBOX"
