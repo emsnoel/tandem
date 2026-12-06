@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.1](https://github.com/emsnoel/tandem/compare/v0.20.0...v0.20.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* resume a stopped run with one command, even after a plan edit ([9e769a3](https://github.com/emsnoel/tandem/commit/9e769a3ac2845495d42f540083029d8513e98721)), closes [#135](https://github.com/emsnoel/tandem/issues/135)
+
 ## [0.20.0](https://github.com/emsnoel/tandem/compare/v0.19.0...v0.20.0) (2026-12-05)
 
 
