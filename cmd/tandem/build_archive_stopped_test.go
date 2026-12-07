@@ -36,6 +36,7 @@ func TestBuildArchiveStopped(t *testing.T) {
 		{name: "stopped run", setupVerbs: []string{"stop", "tick"}, wantState: "archived"},
 		{name: "stopping run", setupVerbs: []string{"stop"}, wantState: "archived"},
 		{name: "run paused for another reason", pauseCode: "plan_changed", wantState: "archived"},
+		{name: "run paused by the feature review", pauseCode: "feature_review", wantState: "archived"},
 		{name: "running run", wantCode: exitcode.Internal, wantState: "running", wantMessage: "is still running. Stop it with tandem build stop, then run this again."},
 		{name: "another plan", setupVerbs: []string{"stop", "tick"}, otherPlan: true, wantCode: exitcode.Internal, wantState: "paused", wantMessage: "built plan"},
 		{name: "writer still active", setupVerbs: []string{"tick", "stop"}, wantCode: exitcode.ManualGate, wantState: "stopping", wantMessage: "did not stop within 0 ms (state stopping, pause code stopping)"},

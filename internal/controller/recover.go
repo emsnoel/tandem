@@ -74,7 +74,7 @@ func (c *Controller) stop(ctx context.Context, runID string, pausedOnly bool) er
 // to have stopped, releases the writer. While it is still running, or its state
 // is unknown, the lease stays held and nothing new starts.
 func (c *Controller) tickStopping(ctx context.Context, run state.Run, cfg runConfig) error {
-	if _, err := c.d.State.CancelPendingEffects(ctx, run.ID, []string{workflow.EffectBuilderDispatch, effectReviewPrompt, effectNotify, effectRecoveryDecision}); err != nil {
+	if _, err := c.d.State.CancelPendingEffects(ctx, run.ID, []string{workflow.EffectBuilderDispatch, effectReviewPrompt, effectFeatureReviewPrompt, effectNotify, effectRecoveryDecision}); err != nil {
 		return err
 	}
 	if err := c.deliver(ctx, run, cfg, []string{workflow.EffectCancel}); err != nil {
@@ -120,105 +120,6 @@ func (c *Controller) writerQuiet(ctx context.Context, run state.Run) (bool, erro
 		}
 	}
 	return true, nil
-}
-
-// Recover brings a run back after a restart. It reconciles the previous writer
-// before taking the lease: an expired lease is a question, not an opening. An
-// unconfirmed prompt is resolved only by its nonce. If a writer may still be
-// running, the run pauses as writer_unknown. Otherwise it continues with a
-// Tick.
-func (c *Controller) Recover(ctx context.Context, runID string) error {
-	run, err := c.d.State.GetRun(ctx, runID)
-	if err != nil {
-		return err
-	}
-	// A run an older tandem drove can hold builder jobs that were never ended
-	// when their attempt settled, which keeps it from being archived.
-	stopped := run.State == "paused" && run.PauseCode == pauseStopped
-	if run.State != "archived" {
-		if err := c.d.State.SettleBuilderJobs(ctx, run.ID, stopped); err != nil {
-			return err
-		}
-	}
-	// A finished run has nothing to drive, and a stopped one released its
-	// writer on purpose: taking the lease back would only block its archive.
-	if run.State == "finished" {
-		return nil
-	}
-	if stopped {
-		if err := c.readLateAcknowledgements(ctx, run); err != nil {
-			return err
-		}
-		return c.d.State.EndStoppedRunJobs(ctx, run.ID)
-	}
-	if err := c.checkPlan(ctx, run); err != nil {
-		return err
-	}
-	fence, err := c.d.State.AcquireLease(ctx, run.CheckoutID, c.owner, leaseTTL)
-	if errors.Is(err, workflow.ErrBusy) {
-		lease, lerr := c.d.State.LeaseState(ctx, run.CheckoutID)
-		if lerr != nil {
-			return lerr
-		}
-		if lease.State != "reconciling" {
-			return err
-		}
-		clear, rerr := c.reconcileWriter(ctx, run)
-		if rerr != nil {
-			return rerr
-		}
-		if !clear {
-			return c.d.State.SetRunState(ctx, run.ID, "paused", pauseWriterUnknown)
-		}
-		if err := c.d.State.BreakLease(ctx, run.CheckoutID, lease.Fence); err != nil {
-			return err
-		}
-		fence, err = c.d.State.AcquireLease(ctx, run.CheckoutID, c.owner, leaseTTL)
-	}
-	if err != nil {
-		return err
-	}
-	c.setFence(run.CheckoutID, fence)
-	if run, err = c.d.State.GetRun(ctx, runID); err != nil {
-		return err
-	}
-	// A run paused only because its writer was unknown may continue once the
-	// writer is known. A pause not lifted below waits for a person.
-	if run.State == "paused" && run.PauseCode == pauseWriterUnknown {
-		unknown, err := c.hasUnknownWriter(ctx, run)
-		if err != nil {
-			return err
-		}
-		if !unknown {
-			if err := c.d.State.SetRunState(ctx, run.ID, "running", ""); err != nil {
-				return err
-			}
-		}
-	}
-	// A run paused because its builder or reviewer quit continues once the host
-	// finds both again; while either is still gone it stays paused.
-	if run.State == "paused" && run.PauseCode == pauseAgentExited {
-		cfg, err := c.config(ctx, run)
-		if err != nil {
-			return err
-		}
-		if c.goneAgent(ctx, cfg) == "" {
-			if err := c.d.State.SetRunState(ctx, run.ID, "running", ""); err != nil {
-				return err
-			}
-		}
-	}
-	// A run paused by a failed attempt continues once a person's waivers cover
-	// it, such as a review waived while an older tandem kept the pause.
-	if run.State == "paused" {
-		if err := c.liftWaivedPause(ctx, run.ID); err != nil {
-			return err
-		}
-	}
-	if err := c.recoverSilence(ctx, runID); err != nil {
-		return err
-	}
-	return c.pass(ctx, runID)
 }
 
 // ErrPlanChanged: the plan file is not the plan the run started with. A resume

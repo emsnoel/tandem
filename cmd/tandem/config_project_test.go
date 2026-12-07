@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/emsnoel/tandem/internal/exitcode"
 )
 
 func TestConfigProjectJSONKeyOrder(t *testing.T) {
@@ -18,9 +20,66 @@ func TestConfigProjectJSONKeyOrder(t *testing.T) {
 	}
 	want := []string{"root", "plans_dir", "check_command", "conventions_file", "builder_kind", "prompt_extra",
 		"check_paths", "task_input_budget", "context_limit", "review_delivery",
-		"acceptance_policy", "collaboration", "source"}
+		"acceptance_policy", "collaboration", "feature_review", "source"}
 	if !reflect.DeepEqual(keys, want) {
 		t.Errorf("keys %q\nwant %q", keys, want)
+	}
+}
+
+func TestConfigFeatureReview(t *testing.T) {
+	dir := t.TempDir()
+	readSetting := func() string {
+		return captureStdout(t, func() int { return cmdConfig([]string{"feature-review", "--root", dir}) })
+	}
+	if got := readSetting(); got != "1\n" {
+		t.Errorf("default feature-review = %q, want %q", got, "1\n")
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".tandem.json"), []byte(`{"feature_review":false}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := readSetting(); got != "0\n" {
+		t.Errorf("disabled feature-review = %q, want %q", got, "0\n")
+	}
+	out := captureStdout(t, func() int { return cmdConfig([]string{"project", "--root", dir}) })
+	if !strings.Contains(out, `"feature_review": false`) {
+		t.Errorf("project JSON missing disabled feature_review: %s", out)
+	}
+}
+
+func TestConfigFeatureReviewRejectsNonBoolean(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".tandem.json"), []byte(`{"feature_review":"false"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out string
+	var rc int
+	stderr := captureStderr(t, func() {
+		out, rc = captureStdoutRC(t, func() int {
+			return cmdConfig([]string{"feature-review", "--root", dir})
+		})
+	})
+	if rc == exitcode.OK || out != "" {
+		t.Errorf("exit %d, stdout %q, want a failure and empty stdout", rc, out)
+	}
+	if want := `feature_review in .tandem.json must be true or false, not "false"`; !strings.Contains(stderr, want) {
+		t.Errorf("stderr %q lacks %q", stderr, want)
+	}
+}
+
+func TestConfigFeatureReviewRejectsFields(t *testing.T) {
+	dir := t.TempDir()
+	var out string
+	var rc int
+	stderr := captureStderr(t, func() {
+		out, rc = captureStdoutRC(t, func() int {
+			return cmdConfig([]string{"feature-review", "--root", dir, "--fields"})
+		})
+	})
+	if rc != exitcode.Usage || out != "" {
+		t.Errorf("--fields returned exit %d and stdout %q, want exit %d and empty stdout", rc, out, exitcode.Usage)
+	}
+	if strings.Contains(stderr, "[--fields]") {
+		t.Errorf("usage advertises --fields: %s", stderr)
 	}
 }
 

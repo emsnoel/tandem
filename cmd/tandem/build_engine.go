@@ -83,9 +83,12 @@ func runCommand(sub string, args []string) (int, bool) {
 		var f durableFlags
 		f.register(fs)
 		fs.Bool("observe-agents", false, "")
+		if sub == "recover" {
+			fs.Bool("feature-review", false, "")
+		}
 		fs.Bool("fields", false, "")
 		if err := fs.Parse(args); err != nil || fs.NArg() != 0 || f.root == "" {
-			fmt.Fprintf(os.Stderr, "usage: tandem build %s --root DIR [--state-home DIR] [--observe-agents] [--fields]\n", sub)
+			fmt.Fprint(os.Stderr, tickUsage(sub))
 			return exitcode.Usage, true
 		}
 	}

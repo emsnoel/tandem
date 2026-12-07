@@ -136,11 +136,26 @@ func (c *Controller) Start(ctx context.Context, req StartRequest) (string, error
 			return "", fmt.Errorf("%w: a run (%s) is already active in %s; `tandem build recover` continues it, `tandem build stop` ends it", workflow.ErrBusy, active.RunID, relay)
 		}
 	}
+	featureBase := ""
+	var baseCarried []string
+	if req.FeatureReview {
+		featureBase = resume.FeatureBase
+		baseCarried = resume.FeatureBaseCarried
+		if featureBase == "" {
+			featureBase = start.Hash
+			for _, t := range tasks {
+				if _, ok := resume.Accepted[t.ID]; ok {
+					baseCarried = append(baseCarried, t.ID)
+				}
+			}
+		}
+	}
 	cfgHash, err := c.putJSON(ctx, runConfig{Version: 1, Root: root, PlanPath: file.Path, ResolvedPlanPath: file.ResolvedPath, BuilderKind: req.BuilderKind,
 		BuilderSession: req.BuilderSession, PlannerKind: "planner", PlannerSession: req.PlannerSession, CheckCommand: req.CheckCommand,
 		TaskInputLimit: req.TaskInputLimit, RunInputLimit: req.RunInputLimit, ContextLimit: req.ContextLimit,
 		Collaboration: req.Collaboration, ReviewProtocol: req.ReviewProtocol, ReviewDelivery: req.ReviewDelivery,
 		AcceptancePolicy: policyHash, RecoveryPolicy: recoveryHash, ReviewerKind: req.ReviewerKind, ReviewerSession: req.ReviewerSession,
+		FeatureReview: req.FeatureReview, FeatureBase: featureBase, FeatureBaseCarried: baseCarried,
 		Settings: settingsFor(req), ResumedFrom: resume.From, BuilderHandbackRelay: filepath.Base(relay)})
 	if err != nil {
 		return "", err

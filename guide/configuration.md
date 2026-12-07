@@ -11,6 +11,7 @@ project wants for each role.
   "check_command": "cargo test",
   "check_paths": ["src", "internal"],
   "conventions_file": "AGENTS.md",
+  "feature_review": true,
   "builder": {
     "kind": "copilot",
     "model": "claude-sonnet-5",
@@ -86,6 +87,8 @@ When a key is missing, tandem detects it like this:
   else `Cargo.toml`, `go.mod` or `pyproject.toml`, or else a `check:` or `test:` target in a
   justfile or Makefile.
 - **conventions_file** is `AGENTS.md`, or else `CONTRIBUTING.md`.
+- **feature_review** is `true`. Only `true` and `false` are accepted; any other value stops `tandem-handoff`. Set it to `false` to skip the review of the whole feature after
+  the last task. See [The feature review](durable-runner-operations.md#the-feature-review).
 - **check_paths** has no detection. Without it, gate 8 checks the whole tree.
 
 **There is no `planner` block, on purpose.** The planner is the agent you run `tandem-pair`

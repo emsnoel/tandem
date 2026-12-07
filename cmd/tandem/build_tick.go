@@ -33,12 +33,16 @@ func cmdBuildTick(args []string, recoverRun bool) int {
 	var f durableFlags
 	f.register(fs)
 	observe := fs.Bool("observe-agents", false, "after the tick, pause the run if its builder or reviewer is gone")
+	var featureReview *bool
+	if recoverRun {
+		featureReview = fs.Bool("feature-review", false, "ask the feature reviewer again: reopen a failed or superseded feature review, or type its prompt again")
+	}
 	asFields := fs.Bool("fields", false, "print NUL-separated fields for bash (run_id, state, pause_code, skipped) in place of JSON")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || f.root == "" {
-		fmt.Fprintf(os.Stderr, "usage: tandem build %s --root DIR [--state-home DIR] [--observe-agents] [--fields]\n", verb)
+		fmt.Fprint(os.Stderr, tickUsage(verb))
 		return exitcode.Usage
 	}
-	out, code, err := tickRun(f, recoverRun, *observe, "")
+	out, code, err := tickRun(f, recoverRun, featureReview != nil && *featureReview, *observe, "")
 	switch {
 	case err != nil && out == nil && code == 0:
 		return fail(err)
@@ -55,12 +59,22 @@ func cmdBuildTick(args []string, recoverRun bool) int {
 	return code
 }
 
+// tickUsage is the usage line of tandem build tick or recover. Only recover
+// takes --feature-review.
+func tickUsage(verb string) string {
+	feature := ""
+	if verb == "recover" {
+		feature = " [--feature-review]"
+	}
+	return fmt.Sprintf("usage: tandem build %s --root DIR [--state-home DIR] [--observe-agents]%s [--fields]\n", verb, feature)
+}
+
 // tickRun is one tick (or recover) of the active run, without printing.
 // It returns what a tick reports, an exit code, and an error. A zero code with
 // an error is a plain failure; ManualGate with an error is a run that needs a
 // person, and the error says why. A tick that fails still reports the run when
 // it can read it, so a pause made in the same pass reaches the planner.
-func tickRun(f durableFlags, recoverRun, observe bool, expectedRunID string) (*tickOut, int, error) {
+func tickRun(f durableFlags, recoverRun, featureReview, observe bool, expectedRunID string) (*tickOut, int, error) {
 	d, err := openDurable(f.root, f.home, false)
 	if err != nil {
 		return nil, 0, err
@@ -85,7 +99,7 @@ func tickRun(f durableFlags, recoverRun, observe bool, expectedRunID string) (*t
 	defer unlock()
 
 	ctx := context.Background()
-	err = tickOnce(ctx, d, f.root, recoverRun, observe)
+	err = tickOnce(ctx, d, f.root, recoverRun, featureReview, observe)
 	if errors.Is(err, controller.ErrNotWriter) {
 		return nil, exitcode.ManualGate, errors.New("another controller holds this checkout's writer lease; `tandem build recover` reconciles it")
 	}
@@ -109,7 +123,7 @@ func tickRun(f durableFlags, recoverRun, observe bool, expectedRunID string) (*t
 // gone-pane watch runs even when the tick failed: a failure that repeats on
 // every pass must not hide a pane that is gone. It writes only under the writer
 // lease the tick renewed.
-func tickOnce(ctx context.Context, d *openRun, root string, recoverRun, observe bool) error {
+func tickOnce(ctx context.Context, d *openRun, root string, recoverRun, featureReview, observe bool) error {
 	runID := d.run.RunID
 	ag, err := controller.RunAgents(ctx, d.st, d.art, runID)
 	if err != nil {
@@ -123,9 +137,12 @@ func tickOnce(ctx context.Context, d *openRun, root string, recoverRun, observe 
 	if err != nil {
 		return err
 	}
-	if recoverRun {
+	switch {
+	case recoverRun && featureReview:
+		err = c.RecoverFeatureReview(ctx, runID)
+	case recoverRun:
 		err = c.Recover(ctx, runID)
-	} else {
+	default:
 		err = c.Tick(ctx, runID)
 	}
 	if observe && !errors.Is(err, controller.ErrNotWriter) {

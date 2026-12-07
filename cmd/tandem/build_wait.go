@@ -52,7 +52,7 @@ func (v statusView) dispatch() string {
 }
 
 // writeStatusFields prints a run's status as the NUL fields `build status` and
-// `build wait` share: state, pause_code, dispatch, pause_reason, task, builder, reviewer, plan, collaboration, task number, task count, attempt, phase.
+// `build wait` share: state, pause_code, dispatch, pause_reason, task, builder, reviewer, plan, collaboration, task number, task count, attempt, phase, feature review.
 func writeStatusFields(w io.Writer, out statusDurableOut) int {
 	raw, err := json.Marshal(out)
 	if err != nil {
@@ -71,7 +71,7 @@ func writeStatusFields(w io.Writer, out statusDurableOut) int {
 		attempt = strconv.Itoa(out.Attempt)
 	}
 	writeFields(w, out.State, out.PauseCode, v.dispatch(), out.PauseReason, out.Task, out.Builder, out.Reviewer, out.Plan, out.Collaboration,
-		number, strconv.Itoa(out.TaskCount), attempt, out.Phase)
+		number, strconv.Itoa(out.TaskCount), attempt, out.Phase, out.FeatureReview)
 	return exitcode.OK
 }
 
@@ -136,7 +136,7 @@ func cmdBuildWait(args []string) int {
 	timeoutMS := fs.Int("timeout", 0, "milliseconds to wait")
 	untilNot := fs.String("until-not", "", "return once the run's state is not this one")
 	tick := fs.Bool("tick", false, "run a tick before each check")
-	asFields := fs.Bool("fields", false, "print NUL-separated fields for bash (state, pause_code, dispatch, pause_reason, task, builder, reviewer, plan, collaboration, task_number, task_count, attempt, phase) in place of JSON")
+	asFields := fs.Bool("fields", false, "print NUL-separated fields for bash (state, pause_code, dispatch, pause_reason, task, builder, reviewer, plan, collaboration, task_number, task_count, attempt, phase, feature_review: open, failed or changed) in place of JSON")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || f.root == "" || (len(until) == 0 && *untilNot == "") || *timeoutMS < 0 {
 		fmt.Fprintln(os.Stderr, "usage: tandem build wait --root DIR --until STATE... [--until-not STATE] --timeout MS [--tick] [--fields] [--state-home DIR]")
 		return exitcode.Usage
@@ -162,7 +162,7 @@ func cmdBuildWait(args []string) int {
 	if *tick {
 		seen := map[string]bool{}
 		tk = func() error {
-			_, _, err := tickRun(f, false, false, "")
+			_, _, err := tickRun(f, false, false, false, "")
 			if err != nil && !seen[err.Error()] {
 				seen[err.Error()] = true
 				fmt.Fprintln(os.Stderr, "tandem build wait: tick:", err)

@@ -77,7 +77,7 @@ func (cfg runConfig) agentFor(e workflow.Effect) (string, string) {
 	switch {
 	case forPlanner(e):
 		return cfg.PlannerKind, cfg.PlannerSession
-	case e.Kind == effectReviewPrompt:
+	case e.Kind == effectReviewPrompt || e.Kind == effectFeatureReviewPrompt:
 		return cfg.ReviewerKind, cfg.ReviewerSession
 	}
 	return cfg.BuilderKind, cfg.BuilderSession

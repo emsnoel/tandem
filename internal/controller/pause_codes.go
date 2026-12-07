@@ -13,7 +13,7 @@ func PauseCodes() []string {
 	codes := []string{
 		workflow.PauseStuck, workflow.PauseCheckFailed, workflow.PauseReviewFailed,
 		workflow.PauseScheduling, workflow.PauseStopping,
-		pauseSourceMutated, pauseWriterUnknown, pauseRepairs, pauseDispatch, pauseReview,
+		pauseSourceMutated, pauseWriterUnknown, pauseRepairs, pauseDispatch, pauseReview, pauseFeatureReview,
 		pauseStopped, pausePlanChanged, pauseContext, pauseMemory, pauseIncomplete,
 		pauseAgentExited, pauseNoReviewer, pauseAgentUnsupported, pauseRecovery,
 		pauseVerificationIdentity, pauseVerificationStale, pauseBuilderSilent, pauseBuilderBlocked,

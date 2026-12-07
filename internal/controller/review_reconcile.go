@@ -219,7 +219,7 @@ func (c *Controller) settledPrompt(ctx context.Context, cfg runConfig, effectID 
 // the transport can; asking for the effect would answer for the builder's pane.
 // A review prompt sent to a reviewer pane is observed by that pane's name.
 func (c *Controller) observeEffect(ctx context.Context, cfg runConfig, eff workflow.Effect) (runner.Observation, error) {
-	if eff.Kind == effectReviewPrompt {
+	if eff.Kind == effectReviewPrompt || eff.Kind == effectFeatureReviewPrompt {
 		return c.observeReviewer(ctx, cfg)
 	}
 	if ao, ok := c.d.Transport.(runner.AgentObserver); ok && eff.Kind == effectVerifyPrompt {

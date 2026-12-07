@@ -230,6 +230,20 @@ func TestBuildEngineUsage(t *testing.T) {
 	}
 }
 
+func TestBuildRecoverTakesFeatureReviewButTickDoesNot(t *testing.T) {
+	e := newCLI(t)
+	t.Setenv("TANDEM_BUILD_ENGINE", "durable")
+	if rc, _, errOut := e.start(); rc != exitcode.OK {
+		t.Fatalf("start: %d %s", rc, errOut)
+	}
+	if rc, _, errOut := e.sub("recover", "--feature-review"); rc != exitcode.OK {
+		t.Fatalf("recover --feature-review: rc %d %s", rc, errOut)
+	}
+	if rc, out, _ := e.sub("tick", "--feature-review"); rc != exitcode.Usage || out != "" {
+		t.Fatalf("tick --feature-review: rc %d stdout %q, want a usage error", rc, out)
+	}
+}
+
 func TestBuildReviewRecordRefusesWhatIsNotOneReviewResult(t *testing.T) {
 	e := newCLI(t)
 	t.Setenv("TANDEM_BUILD_ENGINE", "durable")

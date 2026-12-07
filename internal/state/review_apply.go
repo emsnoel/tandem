@@ -138,7 +138,7 @@ func (s *Store) ApplyReviewCandidate(ctx context.Context, req ReviewApplyRequest
 	if _, err := tx.conn.ExecContext(ctx, `UPDATE review_candidates SET state='applied', applied_ms=? WHERE id=? AND state='staged'`, ms, cand.ID); err != nil {
 		return ReviewApplyResult{}, err
 	}
-	cleared, err := resolveReviewPrompt(ctx, tx, s.now().UnixMilli(), req.RunID, req.JobID, req.EffectID, "acknowledged")
+	cleared, err := resolveReviewPrompt(ctx, tx, s.now().UnixMilli(), req.RunID, req.JobID, req.EffectID, "acknowledged", false)
 	if err != nil {
 		return ReviewApplyResult{}, err
 	}
@@ -162,7 +162,7 @@ func (s *Store) ResolveReviewPrompt(ctx context.Context, runID, jobID, effectID,
 		return false, err
 	}
 	defer tx.rollback()
-	cleared, err := resolveReviewPrompt(ctx, tx, s.now().UnixMilli(), runID, jobID, effectID, to)
+	cleared, err := resolveReviewPrompt(ctx, tx, s.now().UnixMilli(), runID, jobID, effectID, to, false)
 	if err != nil {
 		return false, err
 	}
@@ -173,10 +173,11 @@ func (s *Store) ResolveReviewPrompt(ctx context.Context, runID, jobID, effectID,
 // delivery_unknown, to state to; an acknowledged, cancelled or failed effect is
 // left. It then clears the run's review_unknown pause only if the pause waits on
 // jobID, or names no job and waits on this prompt. A pane review's prompt is
-// bound to no job, so its pause names only the prompt.
-func resolveReviewPrompt(ctx context.Context, tx *dbTx, nowMS int64, runID, jobID, effectID, to string) (bool, error) {
+// bound to no job, so its pause names only the prompt. With keepPause the run
+// row is left as it is.
+func resolveReviewPrompt(ctx context.Context, tx *dbTx, nowMS int64, runID, jobID, effectID, to string, keepPause bool) (bool, error) {
 	if _, err := tx.conn.ExecContext(ctx, `UPDATE effects SET state=?, lease_owner=NULL, lease_until_ms=NULL
-		WHERE id=? AND state IN ('delivering','delivery_unknown')`, to, effectID); err != nil {
+		WHERE id=? AND (state IN ('delivering','delivery_unknown') OR (state='failed' AND kind='feature_review_prompt' AND ?='cancelled'))`, to, effectID, to); err != nil {
 		return false, err
 	}
 	if to == "cancelled" {
@@ -192,6 +193,9 @@ func resolveReviewPrompt(ctx context.Context, tx *dbTx, nowMS int64, runID, jobI
 				return false, err
 			}
 		}
+	}
+	if keepPause {
+		return false, nil
 	}
 	out, err := tx.conn.ExecContext(ctx, `UPDATE runs SET version=version+1, state='running', pause_code=NULL, pause_job_id=NULL, pause_effect_id=NULL
 		WHERE id=? AND state='paused' AND pause_code='review_unknown'

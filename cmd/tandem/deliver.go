@@ -40,8 +40,9 @@ type deliverPolicy struct {
 // effectPolicies is every durable effect the transport types into a pane. None
 // waits: a refused effect is tried again on the run's next tick.
 var effectPolicies = map[string]deliverPolicy{
-	"builder_dispatch": {settled: true, reset: true, confirm: true},
-	"review_prompt":    {settled: true, confirm: true},
+	"builder_dispatch":      {settled: true, reset: true, confirm: true},
+	"review_prompt":         {settled: true, confirm: true},
+	"feature_review_prompt": {settled: true, confirm: true},
 	// A reminder to hand back goes into the builder's same conversation, and
 	// only once its pane has settled.
 	"builder_reminder": {settled: true, confirm: true},

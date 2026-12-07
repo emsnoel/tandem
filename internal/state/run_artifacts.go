@@ -48,6 +48,11 @@ UNION ALL SELECT r.patch_hash, 'review_patch' FROM review_results r JOIN attempt
 UNION ALL SELECT r.tree_hash, 'review_tree' FROM review_results r JOIN attempts a ON a.id=r.attempt_id WHERE a.run_id=:r
 UNION ALL SELECT w.reason_hash, 'waiver_reason' FROM waivers w JOIN attempts a ON a.id=w.attempt_id WHERE a.run_id=:r
 UNION ALL SELECT w.evidence_tree_hash, 'waiver_tree' FROM waivers w JOIN attempts a ON a.id=w.attempt_id WHERE a.run_id=:r
+UNION ALL SELECT base_hash, 'feature_base' FROM feature_reviews WHERE run_id=:r
+UNION ALL SELECT tree_hash, 'feature_tree' FROM feature_reviews WHERE run_id=:r
+UNION ALL SELECT patch_hash, 'feature_patch' FROM feature_reviews WHERE run_id=:r
+UNION ALL SELECT result_hash, 'feature_result' FROM feature_reviews WHERE run_id=:r AND result_hash IS NOT NULL
+UNION ALL SELECT reason_hash, 'feature_reason' FROM feature_reviews WHERE run_id=:r AND reason_hash IS NOT NULL
 UNION ALL SELECT scope_hash, 'memory_scope' FROM memory_entries WHERE run_id=:r
 UNION ALL SELECT source_hash, 'memory_source' FROM memory_entries WHERE run_id=:r
 UNION ALL SELECT validity_hash, 'memory_validity' FROM memory_entries WHERE run_id=:r

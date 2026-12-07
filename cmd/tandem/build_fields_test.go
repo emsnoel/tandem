@@ -105,7 +105,7 @@ func TestStatusFieldsMatchWait(t *testing.T) {
 	if status != wait {
 		t.Fatalf("status %q, wait %q", status, wait)
 	}
-	if f := nulFields(t, status); len(f) != 13 || f[0] != "paused" || f[1] != "plan_changed" || f[4] != "task-1" || f[7] != e.plan || f[9] != "1" || f[10] != "2" {
+	if f := nulFields(t, status); len(f) != 14 || f[0] != "paused" || f[1] != "plan_changed" || f[4] != "task-1" || f[7] != e.plan || f[9] != "1" || f[10] != "2" {
 		t.Fatalf("fields %q", f)
 	}
 }

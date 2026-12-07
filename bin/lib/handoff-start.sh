@@ -76,6 +76,7 @@ start_build() {
     # What every task prompt carries. The ruling is the one given now or the
     # one adopt_standing_ruling took from an earlier handoff.
     [[ -n "$CONVENTIONS_FILE" ]] && BARGS+=( --conventions-file "$CONVENTIONS_FILE" )
+    [[ "$FEATURE_REVIEW" == 1 ]] && BARGS+=( --feature-review )
     [[ -n "$PROMPT_EXTRA" ]] && BARGS+=( --prompt-extra "$PROMPT_EXTRA" )
     [[ -n "$OVERRIDE_ID" && -n "$OVERRIDE_REASON" ]] && BARGS+=( --ruling-review "$OVERRIDE_ID" --ruling "$OVERRIDE_REASON" )
   fi
@@ -148,8 +149,9 @@ MSG
     --timeout "$(( WAIT_S * 1000 ))" --fields >"$FIELDS" 2>"$_werr" || rc=$?
   _werrtxt=$(cat "$_werr" 2>/dev/null || true); rm -f "$_werr"
   # Printed at the timeout too: the state, its pause code, the first unfinished
-  # task's dispatch, the pause reason, the task, the builder and reviewer panes, the plan and the collaboration.
-  { read_field _state; read_field _code; read_field _disp; read_field _reason; read_field _task; read_field _builder; read_field _reviewer; read_field _plan; read_field _collab; } <"$FIELDS"
+  # task's dispatch, the pause reason, the task, the builder and reviewer panes, the plan, the collaboration,
+  # the task number and count, the attempt, the phase and feature_review, the 14th. It is open, failed or changed, and empty otherwise.
+  { read_field _state; read_field _code; read_field _disp; read_field _reason; read_field _task; read_field _builder; read_field _reviewer; read_field _plan; read_field _collab; read_field _; read_field _; read_field _; read_field _; read_field _feature; } <"$FIELDS"
   if [[ -n "$RESUMED_FROM" ]]; then
     printf 'tandem-handoff: run %s resumes run %s at %s. The tasks that run accepted stay accepted.\n' "$RUN_ID" "$RESUMED_FROM" "${_task:-its next task}"
   fi
@@ -165,7 +167,7 @@ MSG
       printf 'tandem-handoff: run %s paused (%s) and needs a person; the task was not confirmed as sent.\n\n' "$RUN_ID" "${_code:-no code}" >&2
       _rc=23
     fi
-    pause_note "$_code" "$RUN_ID" "$ROOT" "$_task" "$_builder" "$_reviewer" "$_reason" "$_plan" "$_collab" "$MAILBOX" >&2
+    pause_note "$_code" "$RUN_ID" "$ROOT" "$_task" "$_builder" "$_reviewer" "$_reason" "$_plan" "$_collab" "$MAILBOX" "$_feature" >&2
     exit "$_rc"
   fi
   if [[ -n "$_state" && "$_state" != running ]]; then

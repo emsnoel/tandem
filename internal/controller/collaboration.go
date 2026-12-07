@@ -24,7 +24,7 @@ func launchRole(kind string) string {
 	switch kind {
 	case workflow.EffectBuilderDispatch:
 		return "builder"
-	case effectReviewPrompt:
+	case effectReviewPrompt, effectFeatureReviewPrompt:
 		return "reviewer"
 	}
 	return ""

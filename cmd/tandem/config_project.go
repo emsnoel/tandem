@@ -26,6 +26,7 @@ type projectJSON struct {
 	ReviewDelivery   string   `json:"review_delivery"`
 	AcceptancePolicy string   `json:"acceptance_policy"`
 	Collaboration    string   `json:"collaboration"`
+	FeatureReview    bool     `json:"feature_review"`
 	Source           string   `json:"source"`
 }
 
@@ -39,14 +40,19 @@ func writeIndentedJSON(w io.Writer, v any) error {
 }
 
 // resolveProjectFlags parses --root and --from and resolves the project.
-func resolveProjectFlags(name string, args []string) (config.Project, bool, int) {
+func resolveProjectFlags(name string, args []string, allowFields bool) (config.Project, bool, int) {
 	fs := flag.NewFlagSet("config "+name, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	root := fs.String("root", "", "the directory detection looks in, echoed as given")
 	from := fs.String("from", "", "where the manifest search starts (default: --root)")
-	asFields := fs.Bool("fields", false, "print NUL-separated fields for bash in place of JSON")
+	var asFields bool
+	usageFlags := "--root DIR [--from DIR]"
+	if allowFields {
+		fs.BoolVar(&asFields, "fields", false, "print NUL-separated fields for bash in place of JSON")
+		usageFlags += " [--fields]"
+	}
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *root == "" {
-		fmt.Fprintf(os.Stderr, "usage: tandem config %s --root DIR [--from DIR] [--fields]\n", name)
+		fmt.Fprintf(os.Stderr, "usage: tandem config %s %s\n", name, usageFlags)
 		return config.Project{}, false, exitcode.Usage
 	}
 	if *from == "" {
@@ -57,7 +63,7 @@ func resolveProjectFlags(name string, args []string) (config.Project, bool, int)
 		fmt.Fprintf(os.Stderr, "tandem: %v\n", err)
 		return config.Project{}, false, exitcode.Internal
 	}
-	return config.ResolveProject(*root, manifest), *asFields, exitcode.OK
+	return config.ResolveProject(*root, manifest), asFields, exitcode.OK
 }
 
 // cmdConfigProject answers "what are this project's settings" for
@@ -67,7 +73,7 @@ func resolveProjectFlags(name string, args []string) (config.Project, bool, int)
 // acceptance_policy, collaboration, source and invalid_manifest, then each
 // check path, every one NUL-terminated.
 func cmdConfigProject(args []string) int {
-	p, asFields, rc := resolveProjectFlags("project", args)
+	p, asFields, rc := resolveProjectFlags("project", args, true)
 	if rc != exitcode.OK {
 		return rc
 	}
@@ -80,7 +86,7 @@ func cmdConfigProject(args []string) int {
 	}
 	out := projectJSON{p.Root, p.PlansDir, p.CheckCommand, p.ConventionsFile, p.BuilderKind, p.PromptExtra,
 		p.CheckPaths, p.TaskInputBudget, p.ContextLimit, p.ReviewDelivery, p.AcceptancePolicy,
-		p.Collaboration, p.Source}
+		p.Collaboration, p.FeatureReview, p.Source}
 	if out.CheckPaths == nil {
 		out.CheckPaths = []string{}
 	}
@@ -88,5 +94,22 @@ func cmdConfigProject(args []string) int {
 		fmt.Fprintf(os.Stderr, "tandem: %v\n", err)
 		return exitcode.Internal
 	}
+	return exitcode.OK
+}
+
+func cmdConfigFeatureReview(args []string) int {
+	p, _, rc := resolveProjectFlags("feature-review", args, false)
+	if rc != exitcode.OK {
+		return rc
+	}
+	if p.InvalidFeatureReview != "" {
+		fmt.Fprintf(os.Stderr, "feature_review in .tandem.json must be true or false, not %s\n", p.InvalidFeatureReview)
+		return exitcode.Usage
+	}
+	value := 0
+	if p.FeatureReview {
+		value = 1
+	}
+	fmt.Fprintln(os.Stdout, value)
 	return exitcode.OK
 }

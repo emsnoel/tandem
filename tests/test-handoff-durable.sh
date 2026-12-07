@@ -46,6 +46,7 @@ case "$1" in
   config)
     case "$2" in
       project) printf '%s\0' "$REPO" docs/plans ./check.sh "${PROJ_CONV-AGENTS.md}" codex "${PROJ_EXTRA:-}" 3000000 "${PROJ_CTX:-0}" "" "" "" stub "" ;;
+      feature-review) printf '%s\n' "${PROJ_FEATURE-1}" ;;
       builder) printf '%s\0' "$(sed -n 's/.*"kind":"\([^"]*\)".*/\1/p' "$RELAY/builder.json")" auto ;;
     esac
     exit 0 ;;
@@ -228,6 +229,10 @@ printf '\n== project settings for the task prompt ==\n'
 run TANDEM_BUILD_ENGINE=durable START_OUT="$DURABLE" PROJ_CONV=STYLE.md PROJ_EXTRA='Keep it short.' --
 grep '^build start' "$CALLS" | grep -q -- '--conventions-file STYLE.md' && ok "start is given the conventions file" || nope "no --conventions-file ($(cat "$CALLS"))"
 grep '^build start' "$CALLS" | grep -q -- '--prompt-extra Keep it short.' && ok "and prompt_extra" || nope "no --prompt-extra ($(cat "$CALLS"))"
+grep -qE '^build start .* --feature-review( |$)' "$CALLS" && ok "feature review is enabled by default" || nope "no --feature-review ($(cat "$CALLS"))"
+run TANDEM_BUILD_ENGINE=durable START_OUT="$DURABLE" PROJ_FEATURE=0 --
+grep -q '^build start ' "$CALLS" && ! grep -qE '^build start .* --feature-review( |$)' "$CALLS" \
+  && ok "disabled feature review is omitted" || nope "unexpected start arguments ($(cat "$CALLS"))"
 run TANDEM_BUILD_ENGINE=durable START_OUT="$DURABLE" PROJ_CONV= --
 grep '^build start' "$CALLS" | grep -qE -- '--conventions-file|--prompt-extra|--ruling' && nope "unset settings were passed ($(cat "$CALLS"))" || ok "unset settings are not passed"
 
