@@ -422,10 +422,11 @@ status` lists the findings. The tasks stay accepted. There are two ways out:
 Plain `tandem build recover`, and a bridge restart, leave a feature review pause alone. It
 refuses a run paused with `feature_review` whether the review asked for changes or failed,
 and it does not reopen or retype a feature review. Only a person asks the reviewer again, with
-`tandem build recover --feature-review`. It reopens a failed or superseded feature review over
-the tree as it is now, and types the prompt again when its delivery is unknown. After a
-`source_mutated` pause during a feature review, check `git status` first. Then run
-`tandem build recover --feature-review` to review the tree as it is now.
+`tandem build recover --feature-review`. It opens a new feature review over the tree as it is
+now when the review failed, was superseded, or a delivered prompt got no valid reply in time
+(cancelling the old prompt, so a late reply to it is ignored), and types the prompt again when
+its delivery is unknown. After a `source_mutated` pause during a feature review, check `git status`
+first. Then run `tandem build recover --feature-review` to review the tree as it is now.
 
 Resuming after a plan edit needs git to ignore the plan file, as it does for the plans
 folder. A tracked or untracked plan file changes the checkout, and the resume refuses. This

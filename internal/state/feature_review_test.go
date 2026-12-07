@@ -155,3 +155,42 @@ func TestSettleFeatureReviewKeepsAPauseItIsAlreadyIn(t *testing.T) {
 		}
 	})
 }
+
+func TestClaimFeatureReviewRefusalRemembersEveryDistinctReply(t *testing.T) {
+	s := openStore(t, newRoot(t))
+	sd := seedProjectRunTaskAttempt(t, s, 0)
+	base, tree, patch, result := sd.artifact(t, "base"), sd.artifact(t, "tree"), sd.artifact(t, "feature patch"), sd.artifact(t, "result")
+	if err := s.InsertFeatureReview(ctx, FeatureReview{ID: "fr1", RunID: sd.RunID, BaseHash: base, TreeHash: tree, PatchHash: patch}); err != nil {
+		t.Fatal(err)
+	}
+	claim := func(hash string, want bool) {
+		t.Helper()
+		got, err := s.ClaimFeatureReviewRefusal(ctx, "fr1", hash)
+		if err != nil || got != want {
+			t.Fatalf("claim(%q) = %v, %v; want %v", hash, got, err, want)
+		}
+	}
+	a, b, c := hash64("reply a"), hash64("reply b"), hash64("reply c")
+	claim(a, true)
+	claim(b, true)
+	claim(a, false)
+	claim(b, false)
+	if err := s.ReleaseFeatureReviewRefusal(ctx, "fr1", a); err != nil {
+		t.Fatal(err)
+	}
+	claim(a, true)
+	if err := s.MarkFeatureReviewAsked(ctx, "fr1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ClearFeatureReviewAsked(ctx, "fr1"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, err := s.GetFeatureReview(ctx, "fr1"); err != nil || got.AskedMS != 0 {
+		t.Fatalf("after ClearFeatureReviewAsked: %+v %v", got, err)
+	}
+	claim(b, true)
+	if err := s.CompleteFeatureReview(ctx, "fr1", FeatureReviewFailed, "", result); err != nil {
+		t.Fatal(err)
+	}
+	claim(c, false)
+}

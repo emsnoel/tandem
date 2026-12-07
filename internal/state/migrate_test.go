@@ -197,3 +197,58 @@ func TestFailedMigrationLeavesNoOpenTransactionOnThePool(t *testing.T) {
 	}
 	conn.ExecContext(context.Background(), `ROLLBACK`)
 }
+
+func TestMigrationEightMovesRefusalsOutOfFeatureReviews(t *testing.T) {
+	files := fstest.MapFS{}
+	ms, err := loadMigrations(embedded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range ms {
+		if m.version <= 7 {
+			files["migrations/"+m.name] = &fstest.MapFile{Data: []byte(m.sql)}
+		}
+	}
+	root := newRoot(t)
+	old, err := open(context.Background(), root, files, testHooks{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sd := seedProjectRunTaskAttempt(t, old, 0)
+	base, tree, patch := sd.artifact(t, "base"), sd.artifact(t, "tree"), sd.artifact(t, "patch")
+	sd.exec(t, `INSERT INTO feature_reviews(id,run_id,base_hash,tree_hash,patch_hash,state,created_ms,refused_hash)
+		VALUES('fr1',?,?,?,?,'open',1,?)`, sd.RunID, base, tree, patch, hash64("refused"))
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s := openStore(t, root)
+	if v, _ := s.SchemaVersion(); v < 8 {
+		t.Fatalf("version %d after migration", v)
+	}
+	if !tableExists(t, s, "feature_review_refusals") {
+		t.Fatal("feature_review_refusals table missing after migration")
+	}
+	rows, err := s.db.Query(`PRAGMA table_info(feature_reviews)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid, notNull, pk int
+		var name, typ string
+		var dflt any
+		if err := rows.Scan(&cid, &name, &typ, &notNull, &dflt, &pk); err != nil {
+			t.Fatal(err)
+		}
+		if name == "refused_hash" {
+			t.Fatal("refused_hash column survived migration 8")
+		}
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := s.GetFeatureReview(context.Background(), "fr1"); err != nil || !ok {
+		t.Fatalf("migrated feature review unreadable: ok=%v err=%v", ok, err)
+	}
+}

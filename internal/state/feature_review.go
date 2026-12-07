@@ -30,22 +30,20 @@ type FeatureReview struct {
 	CreatedMS                                int64
 	CompletedMS                              int64
 	// AskedMS is when the reviewer was first seen finished after the prompt, 0 before that.
-	// RefusedHash is the hash of the last refused reply the reviewer was told of.
-	AskedMS     int64
-	RefusedHash string
+	AskedMS int64
 	// PromptEffectID is the effect that asks for this review, empty until stored.
 	PromptEffectID string
 }
 
-const featureReviewColumns = `id,run_id,base_hash,tree_hash,patch_hash,state,result_hash,reason_hash,created_ms,completed_ms,asked_ms,refused_hash,prompt_effect_id`
+const featureReviewColumns = `id,run_id,base_hash,tree_hash,patch_hash,state,result_hash,reason_hash,created_ms,completed_ms,asked_ms,prompt_effect_id`
 
 func scanFeatureReview(row interface{ Scan(...any) error }) (FeatureReview, error) {
 	var f FeatureReview
-	var result, reason, refused, prompt sql.NullString
+	var result, reason, prompt sql.NullString
 	var completed, asked sql.NullInt64
-	err := row.Scan(&f.ID, &f.RunID, &f.BaseHash, &f.TreeHash, &f.PatchHash, &f.State, &result, &reason, &f.CreatedMS, &completed, &asked, &refused, &prompt)
+	err := row.Scan(&f.ID, &f.RunID, &f.BaseHash, &f.TreeHash, &f.PatchHash, &f.State, &result, &reason, &f.CreatedMS, &completed, &asked, &prompt)
 	f.ResultHash, f.ReasonHash, f.CompletedMS = result.String, reason.String, completed.Int64
-	f.AskedMS, f.RefusedHash, f.PromptEffectID = asked.Int64, refused.String, prompt.String
+	f.AskedMS, f.PromptEffectID = asked.Int64, prompt.String
 	return f, err
 }
 
@@ -200,7 +198,7 @@ func (s *Store) MarkFeatureReviewAsked(ctx context.Context, id string) error {
 }
 
 // RestartFeatureReviewWindow forgets when the review was asked, so the next
-// settled pass starts a fresh window. It keeps the last refused reply.
+// settled pass starts a fresh window. It keeps the refused replies already told.
 func (s *Store) RestartFeatureReviewWindow(ctx context.Context, id string) error {
 	if err := s.writable(); err != nil {
 		return err
@@ -209,24 +207,35 @@ func (s *Store) RestartFeatureReviewWindow(ctx context.Context, id string) error
 	return err
 }
 
-// ClearFeatureReviewAsked forgets when the review was asked and the last
-// refused reply, for a prompt that is typed again.
+// ClearFeatureReviewAsked forgets when the review was asked and every refused
+// reply it was told about, for a prompt that is typed again.
 func (s *Store) ClearFeatureReviewAsked(ctx context.Context, id string) error {
 	if err := s.writable(); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `UPDATE feature_reviews SET asked_ms=NULL, refused_hash=NULL WHERE id=?`, id)
-	return err
+	tx, err := s.begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.rollback()
+	if _, err := tx.conn.ExecContext(ctx, `UPDATE feature_reviews SET asked_ms=NULL WHERE id=?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.conn.ExecContext(ctx, `DELETE FROM feature_review_refusals WHERE review_id=?`, id); err != nil {
+		return err
+	}
+	return tx.commit(ctx)
 }
 
 // ClaimFeatureReviewRefusal claims the right to tell the reviewer why the reply
-// with this hash was refused. It is true once per distinct reply, so a repeated
-// pass does not tell the reviewer again.
+// with this hash was refused. It is true once per distinct reply while the
+// review is open, so a repeated pass does not tell the reviewer again.
 func (s *Store) ClaimFeatureReviewRefusal(ctx context.Context, id, replyHash string) (bool, error) {
 	if err := s.writable(); err != nil {
 		return false, err
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE feature_reviews SET refused_hash=? WHERE id=? AND state='open' AND COALESCE(refused_hash,'')<>?`, replyHash, id, replyHash)
+	res, err := s.db.ExecContext(ctx, `INSERT INTO feature_review_refusals(review_id,reply_hash)
+		SELECT id, ? FROM feature_reviews WHERE id=? AND state='open' ON CONFLICT DO NOTHING`, replyHash, id)
 	if err != nil {
 		return false, err
 	}
@@ -240,7 +249,7 @@ func (s *Store) ReleaseFeatureReviewRefusal(ctx context.Context, id, replyHash s
 	if err := s.writable(); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `UPDATE feature_reviews SET refused_hash=NULL WHERE id=? AND refused_hash=?`, id, replyHash)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM feature_review_refusals WHERE review_id=? AND reply_hash=?`, id, replyHash)
 	return err
 }
 

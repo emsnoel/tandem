@@ -185,7 +185,7 @@ _pn_builder_blocked() {
   restart_steps "$1" "$2" alt
 }
 
-# pause_note CODE RUN ROOT TASK BUILDER REVIEWER REASON PLAN COLLABORATION MAILBOX FEATURE ("open" when review_unknown waits on the feature review's prompt, "failed" or "changed")
+# pause_note CODE RUN ROOT TASK BUILDER REVIEWER REASON PLAN COLLABORATION MAILBOX FEATURE ("open" or "unsent" when review_unknown waits on the feature review's prompt, "failed" or "changed")
 pause_note() {
   local code="${1:-}" run="${2:-}" root="${3:-}" task="${4:-}" builder="${5:-}" reviewer="${6:-}" reason="${7:-}" collab="${9:-}"
   local q what feature="${11:-}"; q=$(printf %q "$root"); what=$(_pn_what "$code" "$feature")
@@ -228,12 +228,7 @@ pause_note() {
       _pn_step "If the findings are wrong, overrule the review. The next tick accepts the task and starts the next one." "tandem build accept --task ${task:-N} --waive review --because WHY --root $q"
       restart_steps "$run" "$root" alt ;;
     review_unknown)
-      if [[ "$feature" == open ]]; then
-        _pn_read_pane "$reviewer" "Read the reviewer pane for its reply to the feature review."
-        _pn_step "Type the feature review prompt again, then wait for the reviewer's reply." "tandem build recover --feature-review --root $q"
-        _pn_step "Or finish without the review, giving the reason. The next tick finishes the run." "tandem build accept --feature-review --because \"TEXT\" --root $q"
-        return 0
-      fi
+      [[ "$feature" == open || "$feature" == unsent ]] && { _pn_feature_unknown "$root" "$reviewer" "$feature"; return 0; }
       _pn_read_pane "$reviewer" "Read the reviewer pane for its reply. A pane can show only the end of a reply. The reviewer's log, named above, holds it whole."
       _pn_step "Save the whole JSON object of the reply to a file, then record it. The reply must carry the job_id, attempt_id, patch_hash and tree_hash listed above." "tandem build review-record --result FILE --root $q"
       _pn_step "Or overrule the review instead." "tandem build accept --task ${task:-N} --waive review --because WHY --root $q"

@@ -1,10 +1,13 @@
 package controller
 
 import (
+	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/emsnoel/tandem/internal/runner"
 	"github.com/emsnoel/tandem/internal/workflow"
 )
 
@@ -100,5 +103,67 @@ func TestReadFeatureReviewReturnsAPromptLookupError(t *testing.T) {
 	}
 	if err := e.c.readFeatureReview(ctx, e.tr, run, cfg); err == nil {
 		t.Fatal("a store error reading the prompt was swallowed")
+	}
+}
+
+func TestRefusedFeatureReplyAlternatingBetweenLogAndPaneIsToldOncePerHash(t *testing.T) {
+	t.Parallel()
+	e := newCEnv(t)
+	claude := t.TempDir()
+	e.usage = AgentUsageSource{ClaudeProjects: claude}
+	e.c = e.newController()
+	e.startFeature()
+	prompt := e.askFeature()
+	base := e.featureTells(prompt)
+
+	high := workflow.Finding{Severity: workflow.SeverityHigh, Path: "work2.txt", Disposition: workflow.DispositionOpen, Message: "task 2 breaks task 1"}
+	refused := e.featureReply(workflow.ReviewStatusPassed, high)
+	logRaw := string(encode(refused))
+	logText, err := json.Marshal(logRaw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeLog(t, filepath.Join(claude, "-repo", "c0ffee-2.jsonl"),
+		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":`+string(logText)+`}]}}`)
+	paneRaw, err := json.MarshalIndent(refused, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	useLog := func(on bool) {
+		obs := runner.Observation{State: runner.ObsCompleted, ExternalID: "reviewer-session"}
+		if on {
+			obs.Session = "c0ffee-2"
+		}
+		e.tr.setAgent("reviewer-session", obs)
+	}
+
+	// Pass 1: read from log (hash A) -> told once.
+	useLog(true)
+	e.tick()
+	if n := e.featureTells(prompt) - base; n != 1 {
+		t.Fatalf("after pass 1 (log) the reviewer was told %d times, want 1", n)
+	}
+
+	// Pass 2: read from pane with different line breaks (hash B) -> told twice.
+	useLog(false)
+	e.tr.setPane("reviewer-session", string(paneRaw)+"\n")
+	e.tick()
+	if n := e.featureTells(prompt) - base; n != 2 {
+		t.Fatalf("after pass 2 (pane) the reviewer was told %d times, want 2", n)
+	}
+
+	// Pass 3: read from log again (hash A) -> not told again.
+	useLog(true)
+	e.tick()
+	if n := e.featureTells(prompt) - base; n != 2 {
+		t.Fatalf("after pass 3 (log again) the reviewer was told %d times, want 2", n)
+	}
+
+	// Pass 4: read from pane again (hash B) -> not told again.
+	useLog(false)
+	e.tick()
+	if n := e.featureTells(prompt) - base; n != 2 {
+		t.Fatalf("after pass 4 (pane again) the reviewer was told %d times, want 2", n)
 	}
 }
