@@ -22,7 +22,7 @@ func TestResolveProjectDetection(t *testing.T) {
 	got := ResolveProject(root, filepath.Join(root, ".tandem.json"))
 	want := Project{
 		Root: root, PlansDir: "docs/plans", CheckCommand: "go test ./...", ConventionsFile: "CONTRIBUTING.md",
-		BuilderKind: "codex", TaskInputBudget: 3000000, Source: "detected",
+		BuilderKind: "codex", TaskInputBudget: 3000000, FeatureReview: true, Source: "detected",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
@@ -47,7 +47,7 @@ func TestResolveProjectManifestOverlay(t *testing.T) {
 	want := Project{
 		Root: root, PlansDir: "p", CheckCommand: "make ci", CheckPaths: []string{"src"}, ConventionsFile: "C.md",
 		BuilderKind: "claude", PromptExtra: "be brief", TaskInputBudget: 5000, ContextLimit: 9000,
-		ReviewDelivery: "mailbox", AcceptancePolicy: "a.json", Collaboration: "c1", Source: "manifest",
+		ReviewDelivery: "mailbox", AcceptancePolicy: "a.json", Collaboration: "c1", FeatureReview: true, Source: "manifest",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
@@ -60,6 +60,41 @@ func TestResolveProjectEmptyStringsKeepDetection(t *testing.T) {
 	got := ResolveProject(root, filepath.Join(root, ".tandem.json"))
 	if got.PlansDir != "plans" || got.ConventionsFile != "AGENTS.md" || got.BuilderKind != "codex" || got.Source != "manifest" {
 		t.Errorf("got %+v", got)
+	}
+}
+
+func TestResolveProjectFeatureReview(t *testing.T) {
+	for _, tc := range []struct {
+		manifest string
+		want     bool
+	}{
+		{`{}`, true},
+		{`{"feature_review":false}`, false},
+		{`{"feature_review":true}`, true},
+		{`{"feature_review":"false"}`, true},
+		{`{"feature_review":0}`, true},
+		{`{"feature_review":null}`, true},
+	} {
+		root := writeFiles(t, map[string]string{".tandem.json": tc.manifest})
+		if got := ResolveProject(root, filepath.Join(root, ".tandem.json")).FeatureReview; got != tc.want {
+			t.Errorf("manifest %s: FeatureReview = %t, want %t", tc.manifest, got, tc.want)
+		}
+	}
+}
+
+func TestResolveProjectInvalidFeatureReview(t *testing.T) {
+	for _, tc := range []struct{ manifest, want string }{
+		{`{"feature_review":"false"}`, `"false"`},
+		{`{"feature_review":5}`, `5`},
+		{`{"feature_review":null}`, ``},
+		{`{}`, ``},
+		{`{"feature_review":false}`, ``},
+	} {
+		root := writeFiles(t, map[string]string{".tandem.json": tc.manifest})
+		p := ResolveProject(root, filepath.Join(root, ".tandem.json"))
+		if p.InvalidFeatureReview != tc.want || p.FeatureReview != (tc.manifest != `{"feature_review":false}`) {
+			t.Errorf("manifest %s: invalid = %q, on = %t", tc.manifest, p.InvalidFeatureReview, p.FeatureReview)
+		}
 	}
 }
 

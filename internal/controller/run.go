@@ -31,7 +31,10 @@ const leaseTTL = 10 * time.Minute
 // Effect kinds the controller itself defines beyond the workflow's.
 const (
 	effectReviewPrompt = "review_prompt"
-	effectNotify       = "notify_planner"
+	// effectFeatureReviewPrompt asks the reviewer pane to review the whole
+	// feature once. It belongs to a feature_reviews row, not to an attempt.
+	effectFeatureReviewPrompt = "feature_review_prompt"
+	effectNotify              = "notify_planner"
 )
 
 // ErrNotWriter: this controller does not hold the checkout's writer lease.
@@ -90,6 +93,7 @@ type StartRequest struct {
 	// protocol 2, and a run never changes either after it starts.
 	ReviewProtocol int
 	ReviewDelivery string
+	FeatureReview  bool
 	// AcceptancePolicyPath is the production acceptance policy a mailbox run
 	// starts under: both review stages are mandatory. It is read once and its
 	// hash pinned in the run's configuration.
@@ -139,6 +143,12 @@ type runConfig struct {
 	// that did not opt in has the same configuration, and hash, as before.
 	ReviewProtocol int    `json:"review_protocol,omitempty"`
 	ReviewDelivery string `json:"review_delivery,omitempty"`
+	FeatureReview  bool   `json:"feature_review,omitempty"`
+	// FeatureBase is the checkout snapshot at the start of the whole build.
+	FeatureBase string `json:"feature_base,omitempty"`
+	// FeatureBaseCarried lists the tasks built before FeatureBase, in plan
+	// order. Their work is in the base, so it is not in the patch.
+	FeatureBaseCarried []string `json:"feature_base_carried,omitempty"`
 	// AcceptancePolicy is the hash of the policy artifact the run started
 	// under. Its presence makes independent verification a requirement of
 	// acceptance for the whole life of the run.

@@ -93,7 +93,7 @@ func cmdBuildArchiveStopped(args []string) int {
 			return statusView{State: r.State, PauseCode: r.PauseCode}, err
 		}
 		tick := func() error {
-			_, _, err := tickRun(f, false, false, runID)
+			_, _, err := tickRun(f, false, false, false, runID)
 			return err
 		}
 		stopped := func(v statusView) bool { return v.State == "paused" && v.PauseCode == "stopped" }

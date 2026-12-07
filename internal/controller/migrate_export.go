@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/emsnoel/tandem/internal/artifact"
 	"github.com/emsnoel/tandem/internal/snapshot"
@@ -23,55 +24,6 @@ const ExportComplete = "COMPLETE"
 // artifacts it names. A snapshot or patch is far smaller; anything larger is
 // treated as opaque bytes.
 const exportDocLimit = 64 << 20
-
-// ExportManifest describes an export. Together with the artifacts beside it, it
-// is enough to read the run's history with the source store gone.
-type ExportManifest struct {
-	Version    int    `json:"version"`
-	RunID      string `json:"run_id"`
-	CheckoutID string `json:"checkout_id"`
-	State      string `json:"state"`
-	PauseCode  string `json:"pause_code,omitempty"`
-	// ResumedFrom is the run this one resumed. Its carried tasks name that
-	// run's accepted attempts, whose evidence is in that run's export.
-	ResumedFrom string           `json:"resumed_from,omitempty"`
-	Tasks       []ExportTask     `json:"tasks"`
-	Attempts    []ExportAttempt  `json:"attempts"`
-	Effects     []ExportEffect   `json:"effects"`
-	Events      int              `json:"events"`
-	Artifacts   []ExportArtifact `json:"artifacts"`
-	// Unresolved lists what was still uncertain when the run was exported, so
-	// an operator reading only the export does not take silence for success.
-	Unresolved []string `json:"unresolved"`
-}
-
-type ExportTask struct {
-	ID       string `json:"id"`
-	Ordinal  int    `json:"ordinal"`
-	Accepted string `json:"accepted_attempt_id,omitempty"`
-}
-
-type ExportAttempt struct {
-	ID             string `json:"id"`
-	TaskID         string `json:"task_id"`
-	Ordinal        int    `json:"ordinal"`
-	Implementation string `json:"implementation"`
-	Check          string `json:"check"`
-	Review         string `json:"review"`
-}
-
-type ExportEffect struct {
-	ID        string `json:"id"`
-	Kind      string `json:"kind"`
-	State     string `json:"state"`
-	AttemptID string `json:"attempt_id,omitempty"`
-}
-
-type ExportArtifact struct {
-	Hash  string   `json:"hash"`
-	Size  int64    `json:"size"`
-	Roles []string `json:"roles"`
-}
 
 // Export copies a run's history into a new directory: a manifest and every
 // artifact its rows name, in artifact store layout. Each copy is hashed and
@@ -137,6 +89,14 @@ func (c *Controller) Export(ctx context.Context, runID, output string) (ExportMa
 				Implementation: string(a.Implementation), Check: string(a.Check), Review: string(a.Review)})
 		}
 	}
+	reviews, err := c.d.State.FeatureReviews(ctx, runID)
+	if err != nil {
+		return m, err
+	}
+	for _, f := range reviews {
+		m.FeatureReviews = append(m.FeatureReviews, ExportFeatureReview{ID: f.ID, State: f.State, BaseHash: f.BaseHash,
+			TreeHash: f.TreeHash, PatchHash: f.PatchHash, ResultHash: f.ResultHash, ReasonHash: f.ReasonHash})
+	}
 	effects, err := c.d.State.RunEffects(ctx, runID)
 	if err != nil {
 		return m, err
@@ -156,6 +116,11 @@ func (c *Controller) Export(ctx context.Context, runID, output string) (ExportMa
 	uses, err := c.d.State.RunArtifacts(ctx, runID)
 	if err != nil {
 		return m, err
+	}
+	// An inherited feature base belongs to the original run's attempts, so
+	// the resumed run may name it only in its config.
+	if cfg.FeatureBase != "" && !slices.ContainsFunc(uses, func(use state.ArtifactUse) bool { return use.Hash == cfg.FeatureBase }) {
+		uses = append(uses, state.ArtifactUse{Hash: cfg.FeatureBase, Roles: []string{"feature_base"}})
 	}
 	if m.Artifacts, err = c.copyReachable(ctx, dst, uses); err != nil {
 		return m, err

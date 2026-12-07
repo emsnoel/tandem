@@ -389,6 +389,49 @@ The resume refuses, exit 23, and creates nothing, unless all of these hold:
 The plan still passes the review gate first, as for any hand-off. `--dry-run` does not
 check whether a resume would be accepted.
 
+## The feature review
+
+After the last task of a run is accepted, the run asks its reviewer pane for one review of
+the whole feature. The reviewer sees every change since the build started, and the prompt
+names the project's conventions file. It judges the feature against the codebase's own
+conventions and architecture. It looks for:
+
+- code that does not match existing patterns;
+- logic written twice;
+- two tasks that solved one problem in different ways;
+- code in the wrong layer;
+- new behaviour with no tests.
+
+The reviewer edits nothing. A clean review finishes the run as before.
+
+The feature review is on by default. Set `"feature_review": false` in `.tandem.json` to turn
+it off. A run records the choice when it starts, so a run started before this setting existed
+finishes as it always did. It runs only on the pane review path. A run with
+`--review-delivery mailbox`, or a review protocol of 3 or more, skips it.
+
+When the reviewer finds problems, the run pauses with code `feature_review`. `tandem build
+status` lists the findings. The tasks stay accepted. There are two ways out:
+
+- Fix them. Append fix tasks to the plan, get it reviewed clean with `tandem-review FILE`,
+  and run `tandem-handoff --resume FILE`. The run builds the new tasks, then reviews the
+  whole feature again from the same start.
+- Finish without fixes. Run `tandem build accept --feature-review --because "why"`. The
+  reason is recorded and the run finishes on its next tick. The same command also ends a
+  `review_unknown` pause that waits on the feature prompt.
+
+Plain `tandem build recover`, and a bridge restart, leave a feature review pause alone. It
+refuses a run paused with `feature_review` whether the review asked for changes or failed,
+and it does not reopen or retype a feature review. Only a person asks the reviewer again, with
+`tandem build recover --feature-review`. It reopens a failed or superseded feature review over
+the tree as it is now, and types the prompt again when its delivery is unknown. After a
+`source_mutated` pause during a feature review, check `git status` first. Then run
+`tandem build recover --feature-review` to review the tree as it is now.
+
+Resuming after a plan edit needs git to ignore the plan file, as it does for the plans
+folder. A tracked or untracked plan file changes the checkout, and the resume refuses. This
+is the same rule as for any resume after a plan edit. See
+[Resuming a stopped run](#resuming-a-stopped-run).
+
 ## Rollback and downgrade
 
 To end a run and keep its history, stop it, let it settle, export it and archive it:

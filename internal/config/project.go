@@ -19,9 +19,13 @@ type Project struct {
 	// InvalidManifest is the manifest's path when it exists but is not a JSON
 	// object. Nothing is read from it; the caller says so.
 	InvalidManifest string
+	// InvalidFeatureReview is the raw JSON of a feature_review value that is not
+	// a boolean. The setting stays true and the caller refuses to go on.
+	InvalidFeatureReview string
 	// CheckPaths limits the check's tree fingerprint. Empty means the whole tree.
 	CheckPaths                    []string
 	TaskInputBudget, ContextLimit int64
+	FeatureReview                 bool
 }
 
 // DefaultTaskInputBudget is the input tokens one build task may use before
@@ -36,7 +40,7 @@ func ResolveProject(root, manifest string) Project {
 	p := Project{
 		Root: root, PlansDir: firstDir(root, "docs/superpowers/plans", "docs/plans", "plans", ".plans"),
 		ConventionsFile: firstFile(root, "AGENTS.md", "CONTRIBUTING.md"), BuilderKind: "codex",
-		TaskInputBudget: DefaultTaskInputBudget, Source: "detected",
+		TaskInputBudget: DefaultTaskInputBudget, FeatureReview: true, Source: "detected",
 	}
 	raw, present, ok := readManifest(manifest)
 	if present && !ok {
@@ -75,6 +79,14 @@ func ResolveProject(root, manifest string) Project {
 		}
 		if n, ok := wholeNumber(raw["context_limit"]); ok {
 			p.ContextLimit = n
+		}
+		if v, set := raw["feature_review"]; set && string(v) != "null" {
+			var featureReview bool
+			if json.Unmarshal(v, &featureReview) == nil {
+				p.FeatureReview = featureReview
+			} else {
+				p.InvalidFeatureReview = strings.TrimSpace(string(v))
+			}
 		}
 	}
 	if !ok {

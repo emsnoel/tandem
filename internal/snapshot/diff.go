@@ -3,6 +3,7 @@ package snapshot
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -138,6 +139,16 @@ func compare(b, a *Entry) (Change, bool) {
 		}
 	}
 	return c, true
+}
+
+// DecodePatch reads a patch document StorePatch stored.
+func DecodePatch(raw []byte) (Patch, error) {
+	var d patchDoc
+	if err := json.Unmarshal(raw, &d); err != nil {
+		return Patch{}, err
+	}
+	return Patch{StartSnapshotHash: d.StartSnapshotHash, EndSnapshotHash: d.EndSnapshotHash, Complete: d.Complete,
+		Errors: d.Errors, Changes: d.Changes}, nil
 }
 
 // StorePatch stores a complete patch's canonical encoding as an artifact and

@@ -101,6 +101,7 @@ says why.
 | "run ID built another plan file with different content" (`--resume-from`) | The named run built a different file, and its plan text differs | Name a run of this plan file, or hand off without `--resume-from` |
 | "task ID of run ID no longer has the evidence that accepted it" | A carried task's check or review no longer satisfies acceptance | Hand off without `--resume` to start at task 1 |
 | "the files in the checkout are not the ones run ID left" | The tracked files differ from the run's tree. Editing a tracked plan file does this | Put the files back as the run left them, keep the plan in an untracked folder, or hand off without `--resume` |
+| "the feature review asked for changes. Append fix tasks to the plan and run tandem-handoff --resume, or finish without them with tandem build accept --feature-review --because TEXT." (`tandem build recover`, exit 1) | The run is paused with `feature_review`, and plain recover leaves it alone | Append fix tasks and resume, or finish with `tandem build accept --feature-review --because TEXT` |
 
 `tandem build archive-stopped` prints its refusal and archives nothing.
 

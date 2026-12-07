@@ -120,7 +120,7 @@ drive_durable() {
 # which is better than a note nobody got. The words come from pause_note, which
 # tandem-pause-note prints too.
 report_pause() {
-  local root="$1" run="$2" state="$3" code="$4" dir mark key reason="" task="" builder="" reviewer="" plan="" collab="" msg now at delay="" dkey="" _
+  local root="$1" run="$2" state="$3" code="$4" dir mark key reason="" task="" builder="" reviewer="" plan="" collab="" feature="" msg now at delay="" dkey="" _
   [[ -n "$run" && -d "$MAILBOX/durable/$run" ]] || return 0
   dir="$MAILBOX/durable/$run"
   mark="$dir/pause-reported"
@@ -142,11 +142,12 @@ report_pause() {
   elif [[ "$at" =~ ^[0-9]+$ ]] && (( now < 10#$at )); then
     return 0
   fi
-  # The status fields are state, code, dispatch, reason, task, builder, reviewer, plan, collaboration.
+  # The status fields are state, code, dispatch, reason, task, builder, reviewer, plan, collaboration,
+  # task_number, task_count, attempt, phase and feature_review. This reads up to feature_review, the 14th. It is open, failed or changed, and empty otherwise.
   if tandem build status --root "$root" --fields >"$FIELDS" 2>/dev/null; then
-    { read_field _; read_field _; read_field _; read_field reason; read_field task; read_field builder; read_field reviewer; read_field plan; read_field collab; } <"$FIELDS"
+    { read_field _; read_field _; read_field _; read_field reason; read_field task; read_field builder; read_field reviewer; read_field plan; read_field collab; read_field _; read_field _; read_field _; read_field _; read_field feature; } <"$FIELDS"
   fi
-  msg=$(pause_note "$code" "$run" "$root" "$task" "$builder" "$reviewer" "$reason" "$plan" "$collab" "$MAILBOX")
+  msg=$(pause_note "$code" "$run" "$root" "$task" "$builder" "$reviewer" "$reason" "$plan" "$collab" "$MAILBOX" "$feature")
   log "run $run paused ($code); telling $PLANNER_NAME"
   if send_planner "pause-$run-${code:-paused}" notice tandem "$msg" "$mark"; then
     printf '%s\n' "$key" > "$mark"

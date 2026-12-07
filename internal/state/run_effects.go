@@ -15,6 +15,17 @@ import (
 // the same parent again returns the effect already derived, so a retry adds
 // nothing.
 func (s *Store) InsertDerivedEffect(ctx context.Context, parentID, kind, payloadHash string) (workflow.Effect, error) {
+	return s.insertDerivedEffect(ctx, parentID, kind, payloadHash, false)
+}
+
+// InsertDerivedPrompt is InsertDerivedEffect for a kind that can be asked more
+// than once under one source event, such as a fresh feature review. Deriving the
+// same kind with the same payload again returns the effect already derived.
+func (s *Store) InsertDerivedPrompt(ctx context.Context, parentID, kind, payloadHash string) (workflow.Effect, error) {
+	return s.insertDerivedEffect(ctx, parentID, kind, payloadHash, true)
+}
+
+func (s *Store) insertDerivedEffect(ctx context.Context, parentID, kind, payloadHash string, byPayload bool) (workflow.Effect, error) {
 	if !hashPattern.MatchString(payloadHash) || kind == "" {
 		return workflow.Effect{}, fmt.Errorf("%w: a derived effect needs a kind and a payload hash", workflow.ErrInvalidTransition)
 	}
@@ -32,7 +43,13 @@ func (s *Store) InsertDerivedEffect(ctx context.Context, parentID, kind, payload
 		return workflow.Effect{}, e
 	}
 	var existing string
-	switch e := tx.conn.QueryRowContext(ctx, `SELECT id FROM effects WHERE source_event_id=? AND kind=? AND id<>?`, source, kind, parentID).Scan(&existing); {
+	same := `SELECT id FROM effects WHERE source_event_id=? AND kind=? AND id<>?`
+	args := []any{source, kind, parentID}
+	if byPayload {
+		same += ` AND payload_hash=?`
+		args = append(args, payloadHash)
+	}
+	switch e := tx.conn.QueryRowContext(ctx, same, args...).Scan(&existing); {
 	case e == nil:
 		eff, err := scanEffect(tx.conn.QueryRowContext(ctx, `SELECT `+effectColumns+` FROM effects WHERE id=?`, existing))
 		return eff, err
@@ -151,5 +168,22 @@ func (s *Store) CancelPendingEffects(ctx context.Context, runID string, kinds []
 	return int(n), tx.commit(ctx)
 }
 
-// RenewLease extends a lease the caller still holds: its owner and fence must
-// match and it must still be owned (not reconciling or released). It never
+// RequeueEffect puts an effect whose delivery ended unknown back to pending
+// with its retry count cleared, so the next tick types the same prompt again.
+// A person asks for it, having judged that the first send did not arrive. Any
+// other state is a conflict.
+func (s *Store) RequeueEffect(ctx context.Context, effectID string) error {
+	if err := s.writable(); err != nil {
+		return err
+	}
+	now := s.now().UnixMilli()
+	res, err := s.db.ExecContext(ctx, `UPDATE effects SET state='pending', retry_count=0, available_ms=?, lease_owner=NULL, lease_until_ms=NULL
+		WHERE id=? AND state='delivery_unknown'`, now, effectID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return fmt.Errorf("%w: effect %s is not an unknown delivery", workflow.ErrConflict, effectID)
+	}
+	return nil
+}

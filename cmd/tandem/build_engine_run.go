@@ -38,6 +38,7 @@ func cmdBuildStartDurable(args []string) int {
 	recoveryPath := fs.String("recovery-policy", "", "opt in to bounded recovery: one automatic repair per piece of work, then one decision (needs --collaboration)")
 	policyPath := fs.String("acceptance-policy", "", "the two-stage acceptance policy file a mailbox run is pinned to")
 	conventions := fs.String("conventions-file", "", "the conventions file the builder is asked to read, relative to the root")
+	featureReview := fs.Bool("feature-review", false, "review the whole feature after the last task")
 	extra := fs.String("prompt-extra", "", "the project's prompt_extra, the last text of every task prompt")
 	rulingReview := fs.String("ruling-review", "", "the review whose objections --ruling overrules (needs --ruling)")
 	ruling := fs.String("ruling", "", "the planner's ruling on that review, sent with every task (needs --ruling-review)")
@@ -45,7 +46,7 @@ func cmdBuildStartDurable(args []string) int {
 	resumeFrom := fs.String("resume-from", "", "start at the task an archived run of this plan stopped on, carrying the tasks it accepted: latest, or a run id")
 	dry := fs.Bool("dry-run", false, "decide and print, write nothing")
 	if err := fs.Parse(args); err != nil || *planPath == "" || f.root == "" || *ctxLimit < 0 || (*resumeOnly && *resumeFrom != "") {
-		fmt.Fprintln(os.Stderr, "usage: tandem build start --plan FILE --root DIR --builder-kind KIND [--builder N] [--planner N] [--reviewer N --reviewer-kind KIND] [--check CMD] [--budget N] [--run-budget N] [--context-limit N] [--collaboration ID] [--review-delivery manual|mailbox] [--acceptance-policy FILE] [--recovery-policy FILE] [--state-home DIR] [--resume-only | --resume-from latest|RUN] [--dry-run]\n"+
+		fmt.Fprintln(os.Stderr, "usage: tandem build start --plan FILE --root DIR --builder-kind KIND [--builder N] [--planner N] [--reviewer N --reviewer-kind KIND] [--check CMD] [--budget N] [--run-budget N] [--context-limit N] [--collaboration ID] [--review-delivery manual|mailbox] [--feature-review] [--acceptance-policy FILE] [--recovery-policy FILE] [--state-home DIR] [--resume-only | --resume-from latest|RUN] [--dry-run]\n"+
 			"A run needs a reviewer pane: the one tandem-pair recorded in reviewer.json, or --reviewer with --reviewer-kind.")
 		return exitcode.Usage
 	}
@@ -103,7 +104,7 @@ func cmdBuildStartDurable(args []string) int {
 		Collaboration: *collab, ReviewDelivery: *delivery, ReviewProtocol: reviewProtocolFor(*delivery), AcceptancePolicyPath: *policyPath, RecoveryPolicyPath: *recoveryPath,
 		ReviewerKind: *reviewerKind, ReviewerSession: *reviewer,
 		ConventionsFile: *conventions, PromptExtra: *extra, Ruling: *ruling, RulingObjection: rulingObjection(relay, *rulingReview),
-		ResumeFrom: *resumeFrom}
+		FeatureReview: *featureReview, ResumeFrom: *resumeFrom}
 	// The flags override the recorded pane. Without them the record decides,
 	// and a missing or bad record needs a person to re-pair, not a new command.
 	var err error

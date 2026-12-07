@@ -11,6 +11,7 @@ import (
 
 	"github.com/emsnoel/tandem/internal/controller"
 	"github.com/emsnoel/tandem/internal/paths"
+	"github.com/emsnoel/tandem/internal/state"
 	"github.com/emsnoel/tandem/internal/workflow"
 )
 
@@ -57,6 +58,8 @@ func clip(s string, n int) string {
 // tandem-pause-note's job. taskID is the first unaccepted task.
 func pauseFacts(ctx context.Context, d *openRun, code, taskID string) string {
 	switch code {
+	case "feature_review":
+		return clean(featureReviewSummary(ctx, d))
 	case "recovery_blocked":
 		return clean(incidentWhy(ctx, d))
 	case "builder_silent", "builder_blocked":
@@ -198,16 +201,51 @@ func reviewSummary(ctx context.Context, d *openRun, att workflow.Attempt) string
 		if err := json.Unmarshal(raw, &r); err != nil {
 			return ""
 		}
-		var b strings.Builder
-		fmt.Fprintf(&b, "The reviewer's last result for attempt %d: %s, %d findings.", att.Ordinal, clip(clean(r.Status), 40), len(r.Findings))
-		for n, f := range r.Findings {
-			if n == reviewFindingsShown {
-				fmt.Fprintf(&b, "\n(%d more not shown)", len(r.Findings)-n)
-				break
-			}
-			fmt.Fprintf(&b, "\n- %s %s: %s", clip(clean(f.Severity), 40), clip(clean(f.Path), findingPathBytes), clip(clean(f.Message), findingBytes))
-		}
-		return b.String()
+		return reviewFindings(fmt.Sprintf("The reviewer's last result for attempt %d", att.Ordinal), r)
 	}
 	return ""
+}
+
+// reviewFindings is the status and first findings of a review result, after
+// the words that say which review it is.
+func reviewFindings(what string, r workflow.ReviewResult) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s: %s, %d findings.", what, clip(clean(r.Status), 40), len(r.Findings))
+	for n, f := range r.Findings {
+		if n == reviewFindingsShown {
+			fmt.Fprintf(&b, "\n(%d more not shown)", len(r.Findings)-n)
+			break
+		}
+		fmt.Fprintf(&b, "\n- %s %s: %s", clip(clean(f.Severity), 40), clip(clean(f.Path), findingPathBytes), clip(clean(f.Message), findingBytes))
+	}
+	return b.String()
+}
+
+// featureReviewSummary is the status and first findings of the run's latest
+// feature review, or "" when it has none or its reply cannot be read.
+func featureReviewSummary(ctx context.Context, d *openRun) string {
+	fr, found, err := d.st.LatestFeatureReview(ctx, d.run.RunID)
+	if err != nil || !found || fr.ResultHash == "" {
+		return ""
+	}
+	raw, err := d.art.ReadAll(ctx, fr.ResultHash, 1<<20)
+	if err != nil {
+		return ""
+	}
+	var r workflow.ReviewResult
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return ""
+	}
+	return reviewFindings("The reviewer's result for the whole feature", r)
+}
+
+// featureReviewUnknownFact is the one fact for a run paused with review_unknown
+// on its feature review's prompt, or "" when the pause is about a task. That
+// review has no task, job or attempt, so none of their details apply.
+func featureReviewUnknownFact(ctx context.Context, d *openRun, run state.Run) string {
+	fr, found, err := d.st.LatestFeatureReview(ctx, run.ID)
+	if err != nil || !found || fr.State != state.FeatureReviewOpen {
+		return ""
+	}
+	return "The reviewer was asked to review the whole feature and no valid reply was recorded."
 }

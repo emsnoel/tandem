@@ -29,8 +29,8 @@ func TestStatusFieldsAppendTaskAndAgents(t *testing.T) {
 		return cmdBuild([]string{"status", "--root", d.root, "--state-home", d.home, "--fields"})
 	})
 	got := fields(out)
-	if rc != exitcode.OK || len(got) != 13 {
-		t.Fatalf("rc %d, %d fields %q, want 13", rc, len(got), got)
+	if rc != exitcode.OK || len(got) != 14 {
+		t.Fatalf("rc %d, %d fields %q, want 14", rc, len(got), got)
 	}
 	if got[0] != "paused" || got[1] != "no_reviewer" {
 		t.Errorf("state and pause_code moved: %q", got)

@@ -40,6 +40,28 @@ func TestHerdrReviewPromptGoesToTheReviewerPaneUnreset(t *testing.T) {
 	}
 }
 
+// The feature review's prompt goes to the reviewer pane exactly as a task's
+// review prompt does, and the sender knows its kind: an unknown kind is refused.
+func TestHerdrFeatureReviewPromptGoesToTheReviewerPaneUnreset(t *testing.T) {
+	if got, want := effectPolicies["feature_review_prompt"], effectPolicies["review_prompt"]; got != want || !got.settled || !got.confirm {
+		t.Fatalf("feature_review_prompt policy %+v, review_prompt policy %+v", got, want)
+	}
+	p := newPane("idle")
+	if _, err := transportFor(p).Send(context.Background(), delivery("feature_review_prompt", "reviewer")); err != nil {
+		t.Fatal(err)
+	}
+	if p.resets != 0 || len(p.prompts) != 1 || p.prompts[0] != "reviewer: PROMPT h1" {
+		t.Fatalf("resets %d prompts %q", p.resets, p.prompts)
+	}
+	busy := newPane("working")
+	if _, err := transportFor(busy).Send(context.Background(), delivery("feature_review_prompt", "reviewer")); !runner.IsNotSent(err) {
+		t.Fatalf("a feature review typed into a working reviewer: %v", err)
+	}
+	if len(busy.prompts) != 0 {
+		t.Fatalf("a working reviewer was typed into: %q", busy.prompts)
+	}
+}
+
 func TestDefaultTransportChecksTheReviewerKind(t *testing.T) {
 	spec := transportSpec{Kind: "codex", Builder: "builder", Planner: "planner", Root: t.TempDir(), ReviewerKind: "claude", Reviewer: "reviewer"}
 	if _, err := defaultDurableTransport(spec); err != nil {

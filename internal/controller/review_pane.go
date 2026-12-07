@@ -50,6 +50,9 @@ func (c *Controller) readPaneReviews(ctx context.Context, run state.Run, cfg run
 			}
 		}
 	}
+	if err := c.readFeatureReview(ctx, pr, run, cfg); err != nil && first == nil {
+		first = err
+	}
 	return first
 }
 

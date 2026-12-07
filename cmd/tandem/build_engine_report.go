@@ -36,16 +36,30 @@ func cmdBuildAcceptDurable(args []string) int {
 	f.register(fs)
 	task := fs.String("task", "", "the task whose requirement is waived: its number, as 3 or task-3, or its id")
 	because := fs.String("because", "", "why the planner overrules it")
+	featureReview := fs.Bool("feature-review", false, "finish a run paused with feature_review, without fixing what the review found")
 	var scopes scopeList
 	fs.Var(&scopes, "waive", "check, review or implementation; repeat for each requirement overruled")
 	usage := func(msg string) int {
 		if msg != "" {
 			fmt.Fprintln(os.Stderr, "tandem build accept:", msg)
 		}
-		fmt.Fprintln(os.Stderr, `usage: tandem build accept [--root DIR] --task N|task-N|ID --waive check|review|implementation [--waive ...] --because "why"`)
+		fmt.Fprintln(os.Stderr, `usage: tandem build accept [--root DIR] --task N|task-N|ID --waive check|review|implementation [--waive ...] --because "why"
+       tandem build accept [--root DIR] --feature-review --because "why"`)
 		return exitcode.Usage
 	}
-	if err := fs.Parse(args); err != nil || *task == "" {
+	if err := fs.Parse(args); err != nil {
+		return usage("")
+	}
+	if *featureReview {
+		if *task != "" || len(scopes) > 0 {
+			return usage("--feature-review finishes the run and takes no --task or --waive")
+		}
+		if strings.TrimSpace(*because) == "" {
+			return usage("--because needs a reason")
+		}
+		return acceptFeatureReview(f, *because)
+	}
+	if *task == "" {
 		return usage("")
 	}
 	if len(scopes) == 0 {

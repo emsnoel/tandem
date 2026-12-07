@@ -20,37 +20,60 @@ const maxInlineBytes = 1 << 20
 // shows only its before and after content hashes, which name stored artifacts.
 // An incomplete patch is refused: there is no honest text for it.
 func RenderPatch(ctx context.Context, store *artifact.Store, p Patch) (string, error) {
+	var out bytes.Buffer
+	if err := EachRendered(ctx, store, p, func(text []byte) error {
+		out.Write(text)
+		return nil
+	}); err != nil {
+		return "", err
+	}
+	return store.Put(ctx, bytes.NewReader(out.Bytes()))
+}
+
+// EachRendered hands fn the rendered text of each change of p in order, one
+// change at a time, so a caller can read a large patch without holding it all.
+// The text is the same as RenderPatch stores. fn must not keep the slice. An
+// incomplete patch is refused.
+func EachRendered(ctx context.Context, store *artifact.Store, p Patch, fn func(text []byte) error) error {
 	if !p.Complete {
-		return "", fmt.Errorf("%w: the patch is incomplete: %s", workflow.ErrIncompleteEvidence, strings.Join(p.Errors, "; "))
+		return fmt.Errorf("%w: the patch is incomplete: %s", workflow.ErrIncompleteEvidence, strings.Join(p.Errors, "; "))
 	}
 	var out bytes.Buffer
 	for _, c := range p.Changes {
 		if err := ctx.Err(); err != nil {
-			return "", err
+			return err
 		}
-		name := c.PathString()
-		if c.PathB64 != "" {
-			name = "path_b64:" + c.PathB64
+		out.Reset()
+		if err := renderChange(ctx, store, &out, c); err != nil {
+			return err
 		}
-		fmt.Fprintf(&out, "diff --tandem a/%s b/%s\n", name, name)
-		switch c.Op {
-		case OpAdd:
-			fmt.Fprintf(&out, "new file mode %s\n", mode(c.AfterKind, c.AfterExecutable))
-		case OpDelete:
-			fmt.Fprintf(&out, "deleted file mode %s\n", mode(c.BeforeKind, c.BeforeExecutable))
-		default:
-			if c.BeforeExecutable != c.AfterExecutable || c.BeforeKind != c.AfterKind {
-				fmt.Fprintf(&out, "old mode %s\nnew mode %s\n", mode(c.BeforeKind, c.BeforeExecutable), mode(c.AfterKind, c.AfterExecutable))
-			}
-		}
-		if c.Op == OpMode {
-			continue
-		}
-		if err := renderBody(ctx, store, &out, name, c); err != nil {
-			return "", err
+		if err := fn(out.Bytes()); err != nil {
+			return err
 		}
 	}
-	return store.Put(ctx, bytes.NewReader(out.Bytes()))
+	return nil
+}
+
+func renderChange(ctx context.Context, store *artifact.Store, out *bytes.Buffer, c Change) error {
+	name := c.PathString()
+	if c.PathB64 != "" {
+		name = "path_b64:" + c.PathB64
+	}
+	fmt.Fprintf(out, "diff --tandem a/%s b/%s\n", name, name)
+	switch c.Op {
+	case OpAdd:
+		fmt.Fprintf(out, "new file mode %s\n", mode(c.AfterKind, c.AfterExecutable))
+	case OpDelete:
+		fmt.Fprintf(out, "deleted file mode %s\n", mode(c.BeforeKind, c.BeforeExecutable))
+	default:
+		if c.BeforeExecutable != c.AfterExecutable || c.BeforeKind != c.AfterKind {
+			fmt.Fprintf(out, "old mode %s\nnew mode %s\n", mode(c.BeforeKind, c.BeforeExecutable), mode(c.AfterKind, c.AfterExecutable))
+		}
+	}
+	if c.Op == OpMode {
+		return nil
+	}
+	return renderBody(ctx, store, out, name, c)
 }
 
 func mode(kind string, exec bool) string {

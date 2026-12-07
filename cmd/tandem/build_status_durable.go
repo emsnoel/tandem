@@ -9,6 +9,7 @@ import (
 
 	"github.com/emsnoel/tandem/internal/controller"
 	"github.com/emsnoel/tandem/internal/exitcode"
+	"github.com/emsnoel/tandem/internal/state"
 	"github.com/emsnoel/tandem/internal/vcs"
 	"github.com/emsnoel/tandem/internal/workflow"
 )
@@ -52,7 +53,14 @@ type statusDurableOut struct {
 	Attempt int `json:"attempt,omitempty"`
 	// Phase is what a running run is doing: building, checking, reviewing or
 	// repairing. It is empty when the run is not running.
-	Phase          string    `json:"phase,omitempty"`
+	Phase string `json:"phase,omitempty"`
+	// FeatureReview is "open" when the run is paused with review_unknown on the
+	// prompt of its feature review, which has no task, job or attempt. It is
+	// "failed" when the run is paused with feature_review and the latest
+	// review failed, a verdict that comes with findings. It is "changed" when
+	// the run is paused source_mutated and the latest feature review is open
+	// or superseded.
+	FeatureReview  string    `json:"feature_review,omitempty"`
 	TaskInputLimit int64     `json:"task_input_limit"`
 	RunInputLimit  int64     `json:"run_input_limit"`
 	Tasks          []taskOut `json:"tasks"`
@@ -141,7 +149,28 @@ func durableStatus(d *openRun) (statusDurableOut, error) {
 		}
 		out.Tasks = append(out.Tasks, to)
 	}
+	if out.Phase == "" {
+		fr, found, err := d.st.LatestFeatureReview(ctx, run.ID)
+		if err == nil {
+			out.Phase = featurePhase(run.State, out.Task, out.TaskCount, fr, found)
+		}
+	}
+	if run.State == "paused" && run.PauseCode == "feature_review" {
+		if fr, found, err := d.st.LatestFeatureReview(ctx, run.ID); err == nil && found && fr.State == state.FeatureReviewFailed {
+			out.FeatureReview = "failed"
+		}
+	}
+	if run.State == "paused" && run.PauseCode == "source_mutated" {
+		if fr, found, err := d.st.LatestFeatureReview(ctx, run.ID); err == nil && found && (fr.State == state.FeatureReviewOpen || fr.State == state.FeatureReviewSuperseded) {
+			out.FeatureReview = "changed"
+		}
+	}
 	if run.State == "paused" && run.PauseCode == "review_unknown" {
+		if fact := featureReviewUnknownFact(ctx, d, run); fact != "" {
+			out.FeatureReview, out.PauseReason = "open", fact
+		}
+	}
+	if run.State == "paused" && run.PauseCode == "review_unknown" && out.FeatureReview == "" {
 		facts := []string{}
 		for _, f := range []string{pauseRejection, reviewIdentity(ctx, d, run, reviewerKind, out.Task)} {
 			if f != "" {
@@ -154,6 +183,15 @@ func durableStatus(d *openRun) (statusDurableOut, error) {
 		out.PauseReason = pauseFacts(ctx, d, run.PauseCode, out.Task)
 	}
 	return out, nil
+}
+
+// featurePhase is "reviewing" while a running run, with every task accepted,
+// waits on its open feature review, and "" otherwise.
+func featurePhase(runState, openTask string, tasks int, fr state.FeatureReview, found bool) string {
+	if runState == "running" && openTask == "" && tasks > 0 && found && fr.State == state.FeatureReviewOpen {
+		return "reviewing"
+	}
+	return ""
 }
 
 // attemptPhase names what a running run does with attempt a. Any other run
@@ -181,7 +219,7 @@ func cmdBuildStatusDurable(args []string) int {
 	var f durableFlags
 	f.register(fs)
 	asJSON := fs.Bool("json", false, "print the status as one JSON object")
-	asFields := fs.Bool("fields", false, "print NUL-separated fields for bash (state, pause_code, dispatch, pause_reason, task, builder, reviewer, plan, collaboration, task_number, task_count, attempt, phase)")
+	asFields := fs.Bool("fields", false, "print NUL-separated fields for bash (state, pause_code, dispatch, pause_reason, task, builder, reviewer, plan, collaboration, task_number, task_count, attempt, phase, feature_review: open, failed or changed)")
 	if err := fs.Parse(args); err != nil {
 		return exitcode.Usage
 	}

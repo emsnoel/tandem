@@ -28,7 +28,7 @@ func nearestManifest(from string) (string, error) {
 // does it cover" for bin/tandem-unpair and bin/tandem-project. With --fields
 // it prints the command, then each path, every one NUL-terminated.
 func cmdConfigCheckCommand(args []string) int {
-	p, asFields, rc := resolveProjectFlags("check-command", args)
+	p, asFields, rc := resolveProjectFlags("check-command", args, true)
 	if rc != exitcode.OK {
 		return rc
 	}
