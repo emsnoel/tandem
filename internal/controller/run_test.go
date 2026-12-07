@@ -240,6 +240,15 @@ func getTemplateRepo(t *testing.T) string {
 			templateRepoErr = err
 			return
 		}
+		// A commit can start git's maintenance in the background, which adds and
+		// removes .git/objects/maintenance.lock. A test copying the template at
+		// that moment fails on the vanished file, so the template never runs it.
+		for _, kv := range [][2]string{{"maintenance.auto", "false"}, {"gc.auto", "0"}} {
+			if err := runGit("config", kv[0], kv[1]); err != nil {
+				templateRepoErr = err
+				return
+			}
+		}
 		for rel, body := range map[string]string{
 			".gitignore": ".tandem-relay/\n",
 			"README":     "readme\n",
