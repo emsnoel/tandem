@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.22.0](https://github.com/emsnoel/tandem/compare/v0.21.0...v0.22.0) (2026-12-07)
+
+
+### Features
+
+* have the planner review the whole feature before it commits a build ([a7bb403](https://github.com/emsnoel/tandem/commit/a7bb4030495cd1416cf7ab991416bb229ae9cfc9)), closes [#149](https://github.com/emsnoel/tandem/issues/149)
+* review the whole feature before a build run finishes ([af94c47](https://github.com/emsnoel/tandem/commit/af94c47128a1fba885be4322c6c2d9c09696fc6a)), closes [#149](https://github.com/emsnoel/tandem/issues/149)
+
 ## [0.21.0](https://github.com/emsnoel/tandem/compare/v0.20.1...v0.21.0) (2026-12-06)
 
 
