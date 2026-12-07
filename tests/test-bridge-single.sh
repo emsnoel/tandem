@@ -43,8 +43,10 @@ bridge() {
   "${BENV[@]}" "$ROOT_DIR/bin/tandem-bridge" --mailbox "$MB" --planner planner >>"$TMP/bridge.$1.log" 2>&1 &
   BPID=$!; STARTED="$STARTED $BPID"
 }
-# ready: wait up to 5 s for the bridge's ready file.
-ready() { local i; for i in $(seq 1 50); do [ -f "$MB/bridge.ready" ] && return 0; sleep 0.1; done; return 1; }
+# ready: wait up to 30 s for the bridge's ready file. A bridge runs several
+# tandem commands before it is ready, and on a busy macOS CI runner the first
+# runs of a freshly built binary have taken longer than 5 s.
+ready() { local i; for i in $(seq 1 300); do [ -f "$MB/bridge.ready" ] && return 0; sleep 0.1; done; return 1; }
 # exits_within PID: the process ends within 5 s.
 exits_within() { local i; for i in $(seq 1 50); do kill -0 "$1" 2>/dev/null || return 0; sleep 0.1; done; return 1; }
 # bridges: processes whose command line is a bridge on this mailbox. The
