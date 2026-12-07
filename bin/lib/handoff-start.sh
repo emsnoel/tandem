@@ -150,7 +150,7 @@ MSG
   _werrtxt=$(cat "$_werr" 2>/dev/null || true); rm -f "$_werr"
   # Printed at the timeout too: the state, its pause code, the first unfinished
   # task's dispatch, the pause reason, the task, the builder and reviewer panes, the plan, the collaboration,
-  # the task number and count, the attempt, the phase and feature_review, the 14th. It is open, failed or changed, and empty otherwise.
+  # the task number and count, the attempt, the phase and feature_review, the 14th. It is open, unsent, failed or changed, and empty otherwise.
   { read_field _state; read_field _code; read_field _disp; read_field _reason; read_field _task; read_field _builder; read_field _reviewer; read_field _plan; read_field _collab; read_field _; read_field _; read_field _; read_field _; read_field _feature; } <"$FIELDS"
   if [[ -n "$RESUMED_FROM" ]]; then
     printf 'tandem-handoff: run %s resumes run %s at %s. The tasks that run accepted stay accepted.\n' "$RUN_ID" "$RESUMED_FROM" "${_task:-its next task}"

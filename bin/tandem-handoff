@@ -173,11 +173,17 @@ tandem config project --root "$ROOT" --fields >"$FIELDS" 2>/dev/null \
   read_field _; read_field PROMPT_EXTRA; read_field TASK_BUDGET; read_field _context_limit
   read_field REVIEW_DELIVERY; read_field ACCEPTANCE_POLICY
   read_field COLLABORATION; read_field PROJ_SOURCE; read_field _invalid_manifest; } <"$FIELDS"
-FR_ERR=$(mktemp)
-FEATURE_REVIEW=$(tandem config feature-review --root "$ROOT" 2>"$FR_ERR") \
-  || die "$(grep -F 'feature_review in .tandem.json' "$FR_ERR" \
-    || echo "the installed tandem is behind these commands (no 'tandem config feature-review'); re-run install.sh.")"
-rm -f "$FR_ERR"
+if ! FR_OUT=$(tandem config feature-review --root "$ROOT" 2>&1); then
+  case "$FR_OUT" in
+    *'feature_review in .tandem.json'*)
+      die "$(printf '%s\n' "$FR_OUT" | grep -F 'feature_review in .tandem.json' | head -n 1)" ;;
+    *'usage: tandem config <'*)
+      die "the installed tandem is behind these commands (no 'tandem config feature-review'); re-run install.sh." ;;
+    *)
+      die "could not read feature_review for $ROOT: ${FR_OUT%%$'\n'*}" ;;
+  esac
+fi
+FEATURE_REVIEW=$FR_OUT
 if [[ -n "$_invalid_manifest" ]]; then
   info "WARNING $_invalid_manifest is not a JSON object, so its settings were ignored."
 fi

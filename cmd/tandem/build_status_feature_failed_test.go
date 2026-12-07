@@ -49,3 +49,27 @@ func TestStatusForASourceMutatedPauseDuringTheFeatureReview(t *testing.T) {
 		t.Fatalf("status %v", got)
 	}
 }
+
+// An unanswered delivered feature prompt reports feature_review as "open", and
+// one whose delivery is unknown reports "unsent".
+func TestStatusDistinguishesDeliveredAndUnsentFeaturePrompts(t *testing.T) {
+	e := newCLI(t)
+	seedFeature(t, e, true)
+	setPromptState := func(state string) {
+		db := rawDB(t, &durable{root: e.root, home: e.home})
+		defer db.Close()
+		if _, err := db.Exec(`UPDATE effects SET state=? WHERE kind='feature_review_prompt'`, state); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setPromptState("acknowledged")
+	_, out, _ := e.sub("status", "--json")
+	if got := oneJSON(t, out); got["feature_review"] != "open" || got["pause_code"] != "review_unknown" {
+		t.Fatalf("delivered status %v", got)
+	}
+	setPromptState("delivery_unknown")
+	_, out, _ = e.sub("status", "--json")
+	if got := oneJSON(t, out); got["feature_review"] != "unsent" || got["pause_code"] != "review_unknown" {
+		t.Fatalf("unsent status %v", got)
+	}
+}

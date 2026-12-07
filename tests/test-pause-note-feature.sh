@@ -19,7 +19,17 @@ RUN=0123456789abcdef0123456789abcdef
 
 printf '== an open feature review ==\n'
 OUT=$(pause_note review_unknown "$RUN" /r "" b rev "The reviewer was asked to review the whole feature." "" "" /m open)
-has "an open feature review is typed again by recover" "$OUT" "tandem build recover --feature-review --root /r"
+has "an open feature review explains a late reply is ignored" "$OUT" "a late reply to it is ignored"
+lack "an open feature review does not say to type the prompt again" "$OUT" "Type the feature review prompt again"
+has "an open feature review is asked again by recover" "$OUT" "tandem build recover --feature-review --root /r"
+has "and can be finished without the review" "$OUT" "tandem build accept --feature-review --because"
+lack "it offers no review-record" "$OUT" "review-record"
+lack "and no task waive" "$OUT" "--task"
+
+printf '\n== an unsent feature review ==\n'
+OUT=$(pause_note review_unknown "$RUN" /r "" b rev "The reviewer was asked to review the whole feature." "" "" /m unsent)
+has "an unsent feature review says to type the prompt again" "$OUT" "Type the feature review prompt again"
+has "an unsent feature review is typed again by recover" "$OUT" "tandem build recover --feature-review --root /r"
 has "and can be finished without the review" "$OUT" "tandem build accept --feature-review --because"
 lack "it offers no review-record" "$OUT" "review-record"
 lack "and no task waive" "$OUT" "--task"

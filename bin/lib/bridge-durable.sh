@@ -143,7 +143,7 @@ report_pause() {
     return 0
   fi
   # The status fields are state, code, dispatch, reason, task, builder, reviewer, plan, collaboration,
-  # task_number, task_count, attempt, phase and feature_review. This reads up to feature_review, the 14th. It is open, failed or changed, and empty otherwise.
+  # task_number, task_count, attempt, phase and feature_review. This reads up to feature_review, the 14th. It is open, unsent, failed or changed, and empty otherwise.
   if tandem build status --root "$root" --fields >"$FIELDS" 2>/dev/null; then
     { read_field _; read_field _; read_field _; read_field reason; read_field task; read_field builder; read_field reviewer; read_field plan; read_field collab; read_field _; read_field _; read_field _; read_field _; read_field feature; } <"$FIELDS"
   fi

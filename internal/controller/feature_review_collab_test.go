@@ -114,7 +114,7 @@ func TestFeatureRefusalThatCannotBeStoredIsNotClaimedAndToldNextPass(t *testing.
 		_ = e.c.Tick(ctx, e.runID)
 	}
 	var claimed int
-	if err := db.QueryRow(`SELECT count(*) FROM feature_reviews WHERE run_id=? AND COALESCE(refused_hash,'')<>''`, e.runID).Scan(&claimed); err != nil || claimed != 0 {
+	if err := db.QueryRow(`SELECT count(*) FROM feature_review_refusals r JOIN feature_reviews f ON f.id=r.review_id WHERE f.run_id=?`, e.runID).Scan(&claimed); err != nil || claimed != 0 {
 		t.Fatalf("%d refusals claimed with the put failing, %v", claimed, err)
 	}
 	if n := e.reviewSends(prompt) - before; n != 0 {
