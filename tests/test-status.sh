@@ -44,6 +44,10 @@ case "$1 $2" in
     [ "$SNAP_MODE" = unreachable ] && exit 3
     [ "$SNAP_MODE" = not-found ] && exit 10
     printf '%%1\t%s\tidle\n' "${SNAP_CWD:-$REPO}"; exit 0 ;;
+  # state, pause_code, then the rest, from RUN_STATE and RUN_CODE.
+  "build status")
+    [ -n "${RUN_STATE:-}" ] || exit 1
+    printf '%s\0%s\0' "$RUN_STATE" "${RUN_CODE:-}"; exit 0 ;;
   "gate latest-plan")
     [ -n "${LATEST_PLAN:-}" ] && printf '%s\n' "$LATEST_PLAN"; exit 0 ;;
   "gate review")
@@ -88,7 +92,7 @@ write_builder "$REPO/.tandem-relay"
 
 # Run from $REPO: the not-paired branch uses the git toplevel of the cwd.
 run() { OUT=$(cd "${RUN_DIR:-$REPO}" && PATH="$TMP/bin:$PATH" HERDR_ENV=1 REPO="$REPO" TANDEM_BUILD_ENGINE= \
-                LATEST_PLAN="${LATEST_PLAN:-}" SNAP_MODE="${SNAP_MODE:-ok}" GATE_MODE="${GATE_MODE:-clean}" SNAP_CWD="${SNAP_CWD:-}" INVALID_MANIFEST="${INVALID_MANIFEST:-}" \
+                LATEST_PLAN="${LATEST_PLAN:-}" RUN_STATE="${RUN_STATE:-}" RUN_CODE="${RUN_CODE:-}" SNAP_MODE="${SNAP_MODE:-ok}" GATE_MODE="${GATE_MODE:-clean}" SNAP_CWD="${SNAP_CWD:-}" INVALID_MANIFEST="${INVALID_MANIFEST:-}" \
                 "$STATUS" "$@" 2>&1); RC=$?; }
 
 # --- a linked worktree names its own pair ------------------------------------
@@ -111,6 +115,19 @@ chk "it shows zero mailbox activity" "0 handback report(s), nothing queued for t
 chk "it shows the bridge not running" "bridge   not running"
 nchk "it calls no jq" "jq was called"
 nchk "it does not claim a subdirectory pairing at the repo root" "paired from a subdirectory"
+
+# --- the build run ---
+# A run paused after a herdr restart looked like a healthy pair (#128).
+nchk "with no run it shows no run line" "run      "
+RUN_STATE=paused RUN_CODE=dispatch_failed SNAP_MODE=ok GATE_MODE=clean run
+chk "it shows a paused run and why" "run      paused (dispatch_failed)"
+chk "and where to read what to do"  "tandem-pause-note --root $REPO"
+nchk "and does not call the plan ready for a new hand-off" "Ready for tandem-handoff"
+RUN_STATE=running SNAP_MODE=ok GATE_MODE=clean run
+chk "it shows a running run" "run      running"
+RUN_STATE=archived SNAP_MODE=ok GATE_MODE=clean run
+nchk "an archived run is history, so no line" "run      "
+chk "and the plan is ready again" "Ready for tandem-handoff"
 
 # --- builder with an explicit model (#92) ---
 jq -n '{kind:"copilot", autonomy:"auto", model:"claude-sonnet-5.5", adopted:false}' > "$REPO/.tandem-relay/builder.json"
