@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.22.2](https://github.com/emsnoel/tandem/compare/v0.22.1...v0.22.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* end the open jobs that kept a finished run from being archived ([c9f295e](https://github.com/emsnoel/tandem/commit/c9f295e6b96be297a9491a535637f2cba303c4ec)), closes [#166](https://github.com/emsnoel/tandem/issues/166)
+* give the builder a short handback path it cannot easily mistype ([5876b39](https://github.com/emsnoel/tandem/commit/5876b397f6d39c499c5e9e973bd693bb3332fa8b)), closes [#164](https://github.com/emsnoel/tandem/issues/164)
+* read agy's background task count as work still running ([d4c88d3](https://github.com/emsnoel/tandem/commit/d4c88d3360ae77bb58cbc9c22f6adac18f10fc24)), closes [#165](https://github.com/emsnoel/tandem/issues/165)
+* read busy, background-held and rate-limited panes correctly ([6e4f8b9](https://github.com/emsnoel/tandem/commit/6e4f8b9a75526a0fd8b657d6bedbd093ffa3e709)), closes [#153](https://github.com/emsnoel/tandem/issues/153) [#156](https://github.com/emsnoel/tandem/issues/156) [#129](https://github.com/emsnoel/tandem/issues/129)
+* resume from a finished run and say how many tasks it carries ([f63116c](https://github.com/emsnoel/tandem/commit/f63116c65f5d66d0965dc702d8908170304cd7bb)), closes [#155](https://github.com/emsnoel/tandem/issues/155) [#154](https://github.com/emsnoel/tandem/issues/154)
+* stop the relay bridge reliably when a pair is closed ([8fe9d33](https://github.com/emsnoel/tandem/commit/8fe9d332120827569fa91d68773a45a6a44efb04)), closes [#124](https://github.com/emsnoel/tandem/issues/124) [#131](https://github.com/emsnoel/tandem/issues/131)
+
 ## [0.22.1](https://github.com/emsnoel/tandem/compare/v0.22.0...v0.22.1) (2026-12-08)
 
 
