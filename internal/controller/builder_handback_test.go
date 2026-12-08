@@ -33,10 +33,10 @@ func TestBuilderHandbackReducesPacketBytes(t *testing.T) {
 		cfg.BuilderHandbackRelay = ".tandem-relay"
 		prompt := render(cfg)
 		p := attemptIdentity(root, id, id, 1)
-		shortCommand := shellQuote(builderHandbackPath(cfg, id, p.Nonce))
+		shortCommand := shellQuote(builderHandbackPath(cfg, 1, p.Nonce))
 		longCommand := p.handbackCommand()
-		if strings.Count(prompt, shortCommand) != 2 || strings.ReplaceAll(prompt, shortCommand, longCommand) != baseline {
-			t.Fatal("expected only the two handback invocations to change")
+		if strings.Count(prompt, shortCommand) != 2 || strings.ReplaceAll(strings.Replace(prompt, "\n\n"+promptID(p.Nonce), "", 1), shortCommand, longCommand) != baseline {
+			t.Fatal("expected only the two handback invocations and the prompt id to change")
 		}
 		if len(prompt) >= len(baseline) {
 			t.Fatalf("helper packet is %d bytes, baseline is %d bytes", len(prompt), len(baseline))
@@ -64,7 +64,7 @@ func TestGeneratedBuilderHandbackEndToEnd(t *testing.T) {
 	first := e.current("task-1")
 	firstEffect := e.builderEffect(first)
 	prompt, _ := e.packet(first)
-	firstCommand := shellQuote(filepath.Join(RunDir(e.relay, e.runID), "builder", firstEffect.Nonce))
+	firstCommand := shellQuote(filepath.Join(e.relay, "hb", "t1-"+firstEffect.Nonce[:8]))
 	if !strings.Contains(prompt, firstCommand+" --started") {
 		t.Fatalf("prompt lacks the quoted invocation %s", firstCommand)
 	}
@@ -132,7 +132,7 @@ func TestGeneratedBuilderHandbackEndToEnd(t *testing.T) {
 	if cur := e.current("task-1"); cur.ID != second.ID || cur.Implementation != workflow.ImplementationPending {
 		t.Fatalf("stale helper changed the successor: %+v", cur)
 	}
-	secondCommand := shellQuote(filepath.Join(RunDir(e.relay, e.runID), "builder", e.builderEffect(second).Nonce))
+	secondCommand := shellQuote(filepath.Join(e.relay, "hb", "t1-"+e.builderEffect(second).Nonce[:8]))
 	invoke(secondCommand, "--started")
 	e.tick()
 	e.restart()
@@ -157,7 +157,7 @@ func TestBuilderHandbackFailureBlocksDelivery(t *testing.T) {
 	e := newCEnv(t)
 	e.start()
 	eff := e.builderEffect(e.current("task-1"))
-	dir := filepath.Join(RunDir(e.relay, e.runID), "builder")
+	dir := filepath.Join(e.relay, "hb")
 	if err := os.WriteFile(dir, nil, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -169,5 +169,31 @@ func TestBuilderHandbackFailureBlocksDelivery(t *testing.T) {
 	}
 	if reason, found, err := e.st.EffectNotSentReason(ctx, eff.ID); err != nil || !found || !strings.Contains(e.readArtifact(reason), "prepare builder handback") {
 		t.Fatalf("delivery failure not recorded: %q, %t, %v", reason, found, err)
+	}
+}
+
+// A builder copies its handback command by hand. A long random path invites a
+// typo that loses the run (#164), so the path carries only the task number
+// and eight characters of the nonce. The full nonce stays in the script, and
+// once in the prompt, where usage collection looks for it.
+func TestBuilderHandbackPathIsShortAndThePromptKeepsTheNonce(t *testing.T) {
+	t.Parallel()
+	root := "/repo"
+	cfg := runConfig{Root: root, PlanPath: "/repo/plan.md", BuilderHandbackRelay: ".tandem-relay"}
+	id, hash := strings.Repeat("a", 32), strings.Repeat("a", 64)
+	p := attemptIdentity(root, id, id, 3)
+	got := builderHandbackPath(cfg, 3, p.Nonce)
+	if want := "/repo/.tandem-relay/hb/t3-" + p.Nonce[:8]; got != want {
+		t.Fatalf("path %s, want %s", got, want)
+	}
+	pk, err := taskcontext.Build(packetRequest(cfg, id, hash, hash, id, 3, 3, workflow.TaskSpec{ID: "task-3", Brief: "Do it."}, nil, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(pk.Prompt, p.Nonce) != 1 {
+		t.Fatalf("the prompt names the nonce %d times, want once:\n%s", strings.Count(pk.Prompt, p.Nonce), pk.Prompt)
+	}
+	if !strings.Contains(pk.Prompt, "|| true") {
+		t.Fatal("the prompt does not warn against hiding a failed handback with || true")
 	}
 }

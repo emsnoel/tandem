@@ -10,13 +10,16 @@ import (
 	"github.com/emsnoel/tandem/internal/workflow"
 )
 
-// builderHandbackPath is the same before and after a restart. The nonce in
-// the filename also lets usage collection find the prompt in session logs.
-func builderHandbackPath(cfg runConfig, runID, nonce string) string {
+// builderHandbackPath is the same before and after a restart. A builder
+// copies it by hand, and a mistyped random path loses the run (#164), so it
+// names only the task and the first eight characters of the prompt's nonce.
+// That keeps one attempt's script apart from another's. The script itself
+// carries the full identity.
+func builderHandbackPath(cfg runConfig, task int, nonce string) string {
 	if cfg.BuilderHandbackRelay == "" {
 		return ""
 	}
-	return filepath.Join(RunDir(filepath.Join(cfg.Root, cfg.BuilderHandbackRelay), runID), "builder", nonce)
+	return filepath.Join(cfg.Root, cfg.BuilderHandbackRelay, "hb", fmt.Sprintf("t%d-%s", task, nonce[:8]))
 }
 
 func (c *Controller) prepareBuilderHandback(ctx context.Context, run state.Run, cfg runConfig, eff workflow.Effect) error {
@@ -32,7 +35,7 @@ func (c *Controller) prepareBuilderHandback(ctx context.Context, run state.Run, 
 	if p.Effect != eff.ID || p.Nonce != eff.Nonce {
 		return fmt.Errorf("effect %s does not match the builder prompt for attempt %s", eff.ID, att.ID)
 	}
-	path := builderHandbackPath(cfg, p.Run, p.Nonce)
+	path := builderHandbackPath(cfg, p.Task, p.Nonce)
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
