@@ -15,6 +15,9 @@ import (
 	"github.com/emsnoel/tandem/internal/paths"
 )
 
+// cmdBuildArchiveStopped archives the checkout's active run when it built the
+// named plan and is stopped or finished, stopping a paused or stopping run
+// first when needed.
 func cmdBuildArchiveStopped(args []string) int {
 	fs := flag.NewFlagSet("build archive-stopped", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
@@ -66,16 +69,18 @@ func cmdBuildArchiveStopped(args []string) int {
 	if runPlan == "" || havePlan != wantPlan {
 		return fail(fmt.Errorf("run %s built plan %q, not %q", runID, runPlan, wantPlan))
 	}
-	if run.State == "archived" {
+	switch run.State {
+	case "archived":
 		// The archive committed earlier, but its marker was left in place.
 		return finishArchiveStopped(d, f, runID, deadline, *timeoutMS, nil)
-	}
-	switch run.State {
+	case "finished":
+		// A finished run has no open jobs or deliveries, so skip stop, wait and recover.
+		return finishArchiveStopped(d, f, runID, deadline, *timeoutMS, nil)
 	case "running":
 		return fail(fmt.Errorf("run %s is still running. Stop it with tandem build stop, then run this again.", runID))
 	case "paused", "stopping":
 	default:
-		return fail(fmt.Errorf("run %s is %s (pause code %s). Only a stopped run can be archived with this command", runID, run.State, run.PauseCode))
+		return fail(archiveStateError(runID, run.State, run.PauseCode))
 	}
 
 	c, err := d.controller(noSend{})
@@ -149,7 +154,7 @@ func finishArchiveStopped(d *openRun, f durableFlags, runID string, deadline tim
 			return fail(err)
 		}
 		if now.State != "paused" || now.PauseCode != "stopped" {
-			return fail(fmt.Errorf("run %s is %s (pause code %s), not stopped. Run this again.", runID, now.State, now.PauseCode))
+			return fail(fmt.Errorf("run %s is %s%s, not stopped. Run this again.", runID, now.State, pauseCodeClause(now.PauseCode)))
 		}
 		if err := c.Recover(ctx, runID); err != nil {
 			return fail(err)
@@ -160,6 +165,20 @@ func finishArchiveStopped(d *openRun, f durableFlags, runID string, deadline tim
 		return exitcode.Internal
 	}
 	return printJSON(map[string]string{"archived": runID})
+}
+
+// archiveStateError formats the refusal for a run whose state cannot be archived.
+func archiveStateError(runID, state, pauseCode string) error {
+	return fmt.Errorf("run %s is %s%s. Only a stopped or finished run can be archived with this command",
+		runID, state, pauseCodeClause(pauseCode))
+}
+
+// pauseCodeClause formats a run's pause code only when one is set.
+func pauseCodeClause(code string) string {
+	if code == "" {
+		return ""
+	}
+	return fmt.Sprintf(" (pause code %s)", code)
 }
 
 func quoteWaitPath(path string) string {

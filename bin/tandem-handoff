@@ -44,17 +44,18 @@ conversation. Tandem splits the plan into one brief per task and sends the
 next task itself each time the builder hands one back. With no plan-path,
 picks the most recently reviewed plan, else the most recently modified file
 in the project's plans directory (see tandem-project; configure with .tandem.json / tandem-init). A new run
-starts at task 1, unless it resumes a stopped run.
+starts at task 1, unless it resumes a stopped or finished run.
 
   --dry-run   decide and print what would start, sending nothing. It does
               not check whether a resume would be accepted
   --continue  move on the run already active for this plan; refuses
               rather than start a new one
   --resume    start at the task the most recently archived run of this
-              plan stopped on. The tasks it accepted stay accepted, on
-              their own evidence, and a task it was repairing gets the
-              open findings. Refuses unless the files are exactly as that
-              run left them and its evidence still holds
+              plan stopped on. It keeps the accepted tasks whose text is
+              unchanged, on their own evidence, and a task it was repairing
+              gets the open findings; an edit to the plan's opening changes
+              every task's text. Refuses unless the files are exactly as
+              that run left them and its evidence still holds
   --resume-from RUN
               the same, from the archived run with this id
   --context-limit N
@@ -230,7 +231,7 @@ if (( RESUME_LATEST && ! DRY_RUN )); then
   _archive=$(tandem build archive-stopped --root "$ROOT" --plan "$PLAN_ABS" 2>&1) || die "$_archive"
   _archive_id=$(printf '%s\n' "$_archive" | sed -n 's/^{"archived":"\([0-9a-f]*\)"}$/\1/p')
   if [[ -n "$_archive_id" ]]; then
-    info "archived stopped run $_archive_id so it can be resumed"
+    info "archived run $_archive_id so it can be resumed"
   fi
 fi
 start_build

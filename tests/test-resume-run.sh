@@ -207,7 +207,8 @@ BEFORE=$(task_prompts | wc -l | tr -d ' ')
 OUT=$(handoff --resume); rc=$?
 RUN_B=$(run_id)
 [ "$rc" -eq 0 ] && [ "$RUN_B" != "$RUN_A" ] && ok "the resume starts a new run" || nope "resume rc $rc: $OUT"
-has "the resume says which run it archived" "$OUT" "archived stopped run $RUN_A so it can be resumed"
+has "the resume says which run it archived" "$OUT" "archived run $RUN_A so it can be resumed"
+has "and says it carries all of the tasks that run accepted" "$OUT" "It carries the task that run accepted."
 [ -f "$ARCHIVED" ] && ok "the old run's marker was archived" || nope "missing archived marker for $RUN_A"
 ST=$(td tandem build status --root "$R" --json | jq -r '[.tasks[] | select(.accepted) | .id] | join(",")')
 [ "$ST" = task-1 ] && ok "the edited plan carries acceptance of task 1" || nope "accepted tasks after the edit: $ST"
@@ -219,6 +220,60 @@ has "it says the task resumes run $RUN_A" "$P" "resumes run $RUN_A"
 has "and carries the open finding" "$P" "the greeting is missing its full stop"
 has "and uses the edited task text" "$P" "Keep the greeting short."
 has "and names the files the earlier attempt changed" "$P" "work2.txt"
+
+printf '\n== a finished run resumes when a new task is appended ==\n'
+R="$TMP/repo3"; mkrepo "$R" ignored; R=$(cd "$R" && pwd -P); : > "$FAKE/prompts"; fake_set_state idle
+OUT=$(handoff); rc=$?
+RUN_A=$(run_id)
+[ "$rc" -eq 0 ] && [[ "$RUN_A" =~ ^[0-9a-f]{32}$ ]] && ok "a run starts ($RUN_A)" || { nope "handoff rc $rc: $OUT"; exit 1; }
+finish_task 1; finish_task 2; finish_task 3
+ST=$(td tandem build status --root "$R" --json | jq -r '"\(.state) \([.tasks[] | select(.accepted) | .id] | join(","))"')
+[ "$ST" = "finished task-1,task-2,task-3" ] && ok "setup: all three tasks are accepted and the run finishes" || nope "setup: finished $ST"
+
+printf '\n### Task 4: Fourth\n\nfourth thing\n' >> "$R/plan.md"
+ARCHIVED="$R/.tandem-relay/active-run.$RUN_A.archived.json"
+
+OUT=$(td env GATE_RC=24 bash -c 'cd "$REPO" && tandem-handoff "$REPO/plan.md" --resume' 2>&1); rc=$?
+[ "$rc" -eq 24 ] && [ "$(run_id)" = "$RUN_A" ] && [ ! -e "$ARCHIVED" ] && ok "a review refusal leaves the finished run in place" || nope "finished gate rc $rc: $OUT"
+
+BEFORE=$(task_prompts | wc -l | tr -d ' ')
+fake_set_state idle
+OUT=$(handoff --resume); rc=$?
+RUN_B=$(run_id)
+[ "$rc" -eq 0 ] && [[ "$RUN_B" =~ ^[0-9a-f]{32}$ ]] && [ "$RUN_B" != "$RUN_A" ] && ok "tandem-handoff --resume starts a new run $RUN_B" || nope "resume finished rc $rc: $OUT"
+has "and says which run it archived" "$OUT" "archived run $RUN_A so it can be resumed"
+[ -f "$ARCHIVED" ] && ok "the finished run's marker was archived" || nope "missing archived marker for $RUN_A"
+ST=$(td tandem build status --root "$R" --json)
+[ "$(printf '%s' "$ST" | jq -r .resumed_from)" = "$RUN_A" ] && ok "the new run records what it resumed" || nope "resumed_from: $ST"
+[ "$(printf '%s' "$ST" | jq -r '[.tasks[] | select(.accepted) | .id] | join(",")')" = "task-1,task-2,task-3" ] \
+  && ok "all three earlier tasks are carried" || nope "accepted tasks after finished resume: $ST"
+[ "$(printf '%s' "$ST" | jq -r '[.tasks[] | .carried_from // ""] | join(",")')" = "$RUN_A,$RUN_A,$RUN_A," ] \
+  && ok "and their carried_from names $RUN_A" || nope "carried_from: $ST"
+NEW=$(task_prompts | tail -n +"$((BEFORE+1))")
+[ "$NEW" = "Implement task 4 of 4" ] && ok "it starts at task 4" || nope "prompts after finished resume: $NEW"
+last_prompt
+has "the prompt belongs to the new run" "$P" "Context: run $RUN_B"
+
+printf '\n== editing only the opening carries 0 accepted tasks ==\n'
+R="$TMP/repo4"; mkrepo "$R" ignored; R=$(cd "$R" && pwd -P); : > "$FAKE/prompts"; fake_set_state idle
+OUT=$(handoff); rc=$?
+RUN_A=$(run_id)
+[ "$rc" -eq 0 ] && [[ "$RUN_A" =~ ^[0-9a-f]{32}$ ]] && ok "a run starts ($RUN_A)" || { nope "handoff rc $rc: $OUT"; exit 1; }
+finish_task 1
+stop_run 2 && ok "setup: task 1 accepted and the run stopped at task 2" || nope "setup: stop: $(cat "$TMP/err")"
+sed 's/^\*\*Goal:\*\* g\.$/\*\*Goal:\*\* revised goal./' "$R/plan.md" > "$TMP/edited-opening.md"
+mv "$TMP/edited-opening.md" "$R/plan.md"
+
+BEFORE=$(task_prompts | wc -l | tr -d ' ')
+OUT=$(handoff --resume); rc=$?
+RUN_B=$(run_id)
+[ "$rc" -eq 0 ] && [[ "$RUN_B" =~ ^[0-9a-f]{32}$ ]] && [ "$RUN_B" != "$RUN_A" ] && ok "resume after opening edit starts a new run $RUN_B" || nope "opening edit resume rc $rc: $OUT"
+has "the message says it carries 0 of 1" "$OUT" "carries 0 of 1 task that run accepted, because its text changed"
+has "and names the opening" "$OUT" "An edit to the plan's opening changes every task's text."
+ST=$(td tandem build status --root "$R" --json | jq -r '[.tasks[] | select(.accepted) | .id] | join(",")')
+[ -z "$ST" ] && ok "no accepted tasks were carried" || nope "carried after opening edit: $ST"
+NEW=$(task_prompts | tail -n +"$((BEFORE+1))")
+[ "$NEW" = "Implement task 1 of 3" ] && ok "it starts again at task 1" || nope "prompts after opening edit: $NEW"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

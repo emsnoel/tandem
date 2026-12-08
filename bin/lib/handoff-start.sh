@@ -84,7 +84,7 @@ start_build() {
   rc=0
   tandem build start "${BARGS[@]}" --fields >"$FIELDS" || rc=$?
   # The fields are printed on a refusal too, so read them whatever the exit code.
-  { read_field B_ENGINE; read_field RUN_ID; read_field B_DRY_RUN; read_field LEGACY_BUILD; read_field RESUMED_FROM; } <"$FIELDS"
+  { read_field B_ENGINE; read_field RUN_ID; read_field B_DRY_RUN; read_field LEGACY_BUILD; read_field RESUMED_FROM; read_field CARRIED; read_field ACCEPTED_BEFORE; } <"$FIELDS"
   if (( rc != 0 )); then
     if (( rc == 23 )) && [[ -n "$LEGACY_BUILD" ]]; then
       legacy_leftover_note
@@ -115,6 +115,23 @@ start_build() {
     printf 'tandem-handoff: [dry-run] a run would start for %s; nothing was sent.\n' "$BUILDER_NAME"
     exit 0
   fi
+}
+
+# resume_notice RUN_ID FROM TASK CARRIED ACCEPTED_BEFORE: prints how many
+# accepted tasks the resumed run carried over.
+resume_notice() {
+  local run="$1" from="$2" task="$3" carried="${4:-0}" before="${5:-0}" noun=tasks their=their detail=""
+  (( before == 1 )) && { noun=task; their=its; }
+  if (( before == 1 && carried == 1 )); then
+    detail=" It carries the task that run accepted."
+  elif (( before > 0 && carried == before )); then
+    detail=" It carries all $before $noun that run accepted."
+  elif (( carried > 0 )); then
+    detail=" It carries $carried of $before $noun that run accepted. The others are built again because their text changed or a task they depend on is built again."
+  elif (( before > 0 )); then
+    detail=" It carries 0 of $before $noun that run accepted, because $their text changed. An edit to the plan's opening changes every task's text."
+  fi
+  printf 'tandem-handoff: run %s resumes run %s at %s.%s\n' "$run" "$from" "$task" "$detail"
 }
 
 # A run delivers its own prompts, so handoff only ticks it once to
@@ -153,7 +170,7 @@ MSG
   # the task number and count, the attempt, the phase and feature_review, the 14th. It is open, unsent, failed or changed, and empty otherwise.
   { read_field _state; read_field _code; read_field _disp; read_field _reason; read_field _task; read_field _builder; read_field _reviewer; read_field _plan; read_field _collab; read_field _; read_field _; read_field _; read_field _; read_field _feature; } <"$FIELDS"
   if [[ -n "$RESUMED_FROM" ]]; then
-    printf 'tandem-handoff: run %s resumes run %s at %s. The tasks that run accepted stay accepted.\n' "$RUN_ID" "$RESUMED_FROM" "${_task:-its next task}"
+    resume_notice "$RUN_ID" "$RESUMED_FROM" "${_task:-its next task}" "$CARRIED" "$ACCEPTED_BEFORE"
   fi
   if [[ "$_disp" == sent ]]; then
     printf 'tandem-handoff: run %s %s for %s.\n' "$RUN_ID" "$verb" "$BUILDER_NAME"

@@ -182,6 +182,10 @@ func cmdBuildStartDurable(args []string) int {
 	if *resumeFrom != "" {
 		if from, err := controller.RunResumedFrom(ctx, st, art, runID); err == nil && from != "" {
 			out["resumed_from"] = from
+			if carried, before, err := controller.RunResumeCounts(ctx, st, from, runID); err == nil {
+				out["carried"] = carried
+				out["accepted_before"] = before
+			}
 		}
 	}
 	return printJSON(out)

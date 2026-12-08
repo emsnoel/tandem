@@ -47,6 +47,35 @@ func RunResumedFrom(ctx context.Context, st *state.Store, art *artifact.Store, r
 	return cfg.ResumedFrom, nil
 }
 
+// RunResumeCounts reports how many tasks runID started with accepted and how
+// many tasks the run it resumed (from) had accepted.
+func RunResumeCounts(ctx context.Context, st *state.Store, from, runID string) (carried, acceptedBefore int, err error) {
+	carried, err = acceptedTaskCount(ctx, st, runID)
+	if err != nil {
+		return 0, 0, err
+	}
+	acceptedBefore, err = acceptedTaskCount(ctx, st, from)
+	if err != nil {
+		return 0, 0, err
+	}
+	return carried, acceptedBefore, nil
+}
+
+// acceptedTaskCount counts how many of runID's tasks have an accepted attempt.
+func acceptedTaskCount(ctx context.Context, st *state.Store, runID string) (int, error) {
+	tasks, err := st.RunTasks(ctx, runID)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, t := range tasks {
+		if t.AcceptedAttemptID != "" {
+			n++
+		}
+	}
+	return n, nil
+}
+
 func storedConfig(ctx context.Context, st *state.Store, art *artifact.Store, runID string) (runConfig, error) {
 	run, err := st.GetRun(ctx, runID)
 	if err != nil {

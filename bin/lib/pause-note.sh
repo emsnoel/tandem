@@ -68,7 +68,7 @@ _pn_handoff() {
   _pn_step "Any files the run changed stay in your tree, so check git status before you hand off. A resume needs them exactly as the run left them. A fresh start counts none of them as accepted work, so keep or discard them."
   [[ -z "${1:-}" ]] || cmd="$cmd $1"
   [[ -z "$_pn_plan" ]] || plan=" $(printf %q "$_pn_plan")"
-  _pn_step "Resume the plan at the task the run stopped on. The tasks it accepted stay accepted, and a task it was repairing gets the open findings. It refuses if the files changed. It stops, recovers and archives this run itself first, so once the cause is fixed (and an edited plan reviewed) you can skip the stop, wait, recover and archive steps. Still do any step that settles a delivery: the archive refuses while a delivery is open." "$cmd --resume$plan"
+  _pn_step "Resume the plan at the task the run stopped on. It keeps the accepted tasks whose text is unchanged (an edit to the plan's opening changes every task's text), and a task it was repairing gets the open findings. It refuses if the files changed. It stops, recovers and archives this run itself first, so once the cause is fixed (and an edited plan reviewed) you can skip the stop, wait, recover and archive steps. Still do any step that settles a delivery: the archive refuses while a delivery is open." "$cmd --resume$plan"
   _pn_step "Or hand the plan off fresh. The run starts again at task 1." "$cmd$plan"
 }
 

@@ -89,7 +89,8 @@ To print the note again, run `tandem-pause-note`. A failed check, for example, n
 the exit code and the end of the check's log.
 
 Once a stopped run is archived, `tandem-handoff --resume` starts a new run of the same plan at
-the task it stopped on. The tasks it accepted stay accepted, on their own evidence. See
+the task it stopped on. It keeps the accepted tasks whose text is unchanged, on their own
+evidence; an edit to the plan's opening changes every task's text. See
 [Resuming a stopped run](durable-runner-operations.md#resuming-a-stopped-run).
 
 A failed check does not stop the run at once. Tandem sends it back to the builder as a repair,
