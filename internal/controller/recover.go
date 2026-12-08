@@ -70,19 +70,31 @@ func (c *Controller) stop(ctx context.Context, runID string, pausedOnly bool) er
 	return c.collectAfter(ctx, runID)
 }
 
-// tickStopping delivers the cancel message and, once the builder is observed
-// to have stopped, releases the writer. While it is still running, or its state
+// tickStopping delivers the cancel message to a builder still at a task of
+// the run, and, once the builder is observed to have stopped, releases the
+// writer. A builder at no task gets no message. While it is still running, or its state
 // is unknown, the lease stays held and nothing new starts.
 func (c *Controller) tickStopping(ctx context.Context, run state.Run, cfg runConfig) error {
 	if _, err := c.d.State.CancelPendingEffects(ctx, run.ID, []string{workflow.EffectBuilderDispatch, effectReviewPrompt, effectFeatureReviewPrompt, effectNotify, effectRecoveryDecision}); err != nil {
 		return err
 	}
-	if err := c.deliver(ctx, run, cfg, []string{workflow.EffectCancel}); err != nil {
+	quiet, err := c.writerQuiet(ctx, run)
+	if err != nil {
 		return err
 	}
-	quiet, err := c.writerQuiet(ctx, run)
-	if err != nil || !quiet {
-		return err
+	if quiet {
+		// A builder that holds no task of the run has nothing to stop. The
+		// message would start a turn, so it would read as working (#128).
+		if _, err := c.d.State.CancelPendingEffects(ctx, run.ID, []string{workflow.EffectCancel}); err != nil {
+			return err
+		}
+	} else {
+		if err := c.deliver(ctx, run, cfg, []string{workflow.EffectCancel}); err != nil {
+			return err
+		}
+		if quiet, err = c.writerQuiet(ctx, run); err != nil || !quiet {
+			return err
+		}
 	}
 	if err := c.cancelDeliveriesToDiscontinued(ctx, run, cfg); err != nil {
 		return err
