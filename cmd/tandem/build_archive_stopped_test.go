@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/emsnoel/tandem/internal/controller"
 	"github.com/emsnoel/tandem/internal/exitcode"
@@ -27,6 +29,7 @@ func TestBuildArchiveStopped(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
 		setupVerbs  []string
+		setState    string
 		pauseCode   string
 		otherPlan   bool
 		wantCode    int
@@ -34,6 +37,7 @@ func TestBuildArchiveStopped(t *testing.T) {
 		wantMessage string
 	}{
 		{name: "stopped run", setupVerbs: []string{"stop", "tick"}, wantState: "archived"},
+		{name: "finished run", setupVerbs: []string{"stop", "tick"}, setState: "finished", wantState: "archived"},
 		{name: "stopping run", setupVerbs: []string{"stop"}, wantState: "archived"},
 		{name: "run paused for another reason", pauseCode: "plan_changed", wantState: "archived"},
 		{name: "run paused by the feature review", pauseCode: "feature_review", wantState: "archived"},
@@ -67,8 +71,17 @@ func TestBuildArchiveStopped(t *testing.T) {
 					t.Fatalf("%s: rc %d, stdout %q, stderr %q", verb, rc, out, errOut)
 				}
 			}
-			if tc.pauseCode != "" {
-				if err := d.st.SetRunState(ctx, runID, "paused", tc.pauseCode); err != nil {
+			if tc.setState != "" || tc.pauseCode != "" {
+				state := tc.setState
+				if state == "" {
+					state = "paused"
+				}
+				if state == "finished" {
+					if rc, out, errOut := e.run("state", "recover", "--root", e.root, "--state-home", e.home, "--run", runID); rc != exitcode.OK {
+						t.Fatalf("state recover: rc %d, stdout %q, stderr %q", rc, out, errOut)
+					}
+				}
+				if err := d.st.SetRunState(ctx, runID, state, tc.pauseCode); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -80,6 +93,7 @@ func TestBuildArchiveStopped(t *testing.T) {
 			if tc.otherPlan {
 				plan = filepath.Join(e.root, "different.md")
 			}
+			beforeSends := e.tr.count()
 			rc, out, errOut := e.sub("archive-stopped", "--plan", plan, "--timeout", "0")
 			if rc != tc.wantCode {
 				t.Fatalf("archive-stopped: rc %d, stdout %q, stderr %q", rc, out, errOut)
@@ -99,10 +113,13 @@ func TestBuildArchiveStopped(t *testing.T) {
 				if oneJSON(t, out)["archived"] != runID || active != nil || markerErr != nil {
 					t.Fatalf("archive: stdout %q, active %v, archived marker %v", out, active, markerErr)
 				}
+				if tc.setState == "finished" && e.tr.count() != beforeSends {
+					t.Fatalf("finished run sent %d prompts during archive", e.tr.count()-beforeSends)
+				}
 				return
 			}
 			if out != "" || !strings.Contains(errOut, runID) || !strings.Contains(errOut, tc.wantMessage) ||
-				(tc.otherPlan && !strings.Contains(errOut, e.plan)) {
+				strings.Contains(errOut, "(pause code )") || (tc.otherPlan && !strings.Contains(errOut, e.plan)) {
 				t.Fatalf("refusal: stdout %q, stderr %q", out, errOut)
 			}
 			if rc == exitcode.ManualGate {
@@ -199,5 +216,50 @@ func TestStopPausedRefusesRunAfterPauseIsLifted(t *testing.T) {
 	}
 	if after, err := d.st.GetRun(ctx, runID); err != nil || after.State != "running" || after.Version != before.Version {
 		t.Fatalf("run changed: before %+v, after %+v, error %v", before, after, err)
+	}
+}
+
+func TestBuildArchiveStoppedRefusalOmitsEmptyPauseCode(t *testing.T) {
+	if msg := archiveStateError("run-1", "unknown", "").Error(); strings.Contains(msg, "(pause code )") || !strings.Contains(msg, "is unknown.") {
+		t.Fatalf("empty pause code refusal: %q", msg)
+	}
+	if msg := archiveStateError("run-1", "paused", "plan_changed").Error(); !strings.Contains(msg, "(pause code plan_changed)") {
+		t.Fatalf("pause code refusal: %q", msg)
+	}
+
+	e := newCLI(t)
+	rc, started, errOut := e.start()
+	if rc != exitcode.OK {
+		t.Fatalf("start: rc %d, stderr %q", rc, errOut)
+	}
+	runID := started["run_id"].(string)
+	d, err := openDurable(e.root, e.home, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.close()
+	c, err := d.controller(noSend{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := durableFlags{root: e.root, home: e.home}
+	capture := func() (int, string) {
+		oldErr := os.Stderr
+		re, we, _ := os.Pipe()
+		os.Stderr = we
+		rc := finishArchiveStopped(d, f, runID, time.Now().Add(time.Second), 1000, c)
+		we.Close()
+		os.Stderr = oldErr
+		errb, _ := io.ReadAll(re)
+		return rc, string(errb)
+	}
+	if rc, errOut = capture(); rc != exitcode.Internal || strings.Contains(errOut, "(pause code )") || !strings.Contains(errOut, "is running, not stopped") {
+		t.Fatalf("running under lock: rc %d, stderr %q", rc, errOut)
+	}
+	if err := d.st.SetRunState(context.Background(), runID, "paused", "plan_changed"); err != nil {
+		t.Fatal(err)
+	}
+	if rc, errOut = capture(); rc != exitcode.Internal || !strings.Contains(errOut, "(pause code plan_changed)") {
+		t.Fatalf("paused under lock: rc %d, stderr %q", rc, errOut)
 	}
 }

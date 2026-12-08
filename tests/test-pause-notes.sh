@@ -125,6 +125,8 @@ has "and that a fresh start counts none of its files as accepted work" "$OUT" "A
 has "and that a resume needs them as the run left them" "$OUT" "A resume needs them exactly as the run left them"
 has "the restart offers a resume first" "$OUT" "tandem-handoff --resume"
 has "the resume step explains which recovery steps it handles" "$OUT" "stops, recovers and archives this run itself"
+has "the resume step says it keeps unchanged accepted tasks" "$OUT" "keeps the accepted tasks whose text is unchanged"
+has "and warns about edits to the plan opening" "$OUT" "an edit to the plan's opening changes every task's text"
 has "the resume step keeps delivery settlement manual" "$OUT" "Still do any step that settles a delivery"
 has "and still offers a fresh start at task 1" "$OUT" "The run starts again at task 1."
 has "and to check them first" "$OUT" "git status"

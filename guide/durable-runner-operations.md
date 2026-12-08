@@ -343,8 +343,9 @@ plan off with `--resume`:
     tandem-handoff --resume PLAN
     tandem-handoff --resume-from RUN PLAN    # a named archived run instead of the latest
 
-`--resume` stops, recovers and archives the checkout's stopped run of the same plan file
-itself, with `tandem build archive-stopped`, after the review gate passes. It never settles a
+`--resume` archives the checkout's stopped or finished run of the same plan file
+itself, with `tandem build archive-stopped`, after the review gate passes (stopping and
+recovering a paused or stopping run first). It never settles a
 delivery, so an open delivery still refuses the archive. Then it takes the most recently
 archived run of that plan file in this checkout, whatever the plan's text was. The new run
 carries every task that run accepted, up to the first one whose text changed. A task
