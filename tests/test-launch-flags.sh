@@ -65,6 +65,18 @@ nchk "isolation none loads user settings"  "--setting-sources"
 nchk "isolation none loads user MCP servers" "--strict-mcp-config"
 rm -f "$TMP/home/.config/herdr/tandem.json"
 
+echo "--- launch flags: agy keeps the user's own allow rules (#127) ---"
+# agy's --settings replaces the allow list of the user's settings.json, so the
+# launch carries the user's rules after tandem's three.
+mkdir -p "$TMP/home/.gemini/antigravity-cli"
+printf '{"permissions":{"allow":["mcp(codebase-memory-mcp/*)","command(adb)"]}}\n' > "$TMP/home/.gemini/antigravity-cli/settings.json"
+run_pair env HERDR_BUILDER_KIND=agy HERDR_BUILDER_AUTONOMY=auto
+chk  "starts agy at auto"                 "agent start builder --kind agy"
+chk  "keeps the user's MCP and command rules" '"command(tandem-verdict)","mcp(codebase-memory-mcp/*)","command(adb)"'
+rm -f "$TMP/home/.gemini/antigravity-cli/settings.json"
+run_pair env HERDR_BUILDER_KIND=agy HERDR_BUILDER_AUTONOMY=auto
+chk  "without a settings file, only tandem's rules" '{"permissions":{"allow":["command(tandem-ask)","command(tandem-handback)","command(tandem-verdict)"]}}'
+
 echo "--- a reviewer pane ---"
 # The reviewer's launch line alone, so a leaked builder flag cannot hide.
 reviewer_line() { printf '%s\n' "$OUT" | grep 'agent start reviewer' || true; }

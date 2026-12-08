@@ -25,8 +25,9 @@ to it with shift+tab. agy starts in Auto, and tandem's commands can't reach Herd
 Auto's sandbox. **An agy builder or reviewer in Auto never stops on tandem's own commands.**
 tandem pre-approves `tandem-handback`, `tandem-verdict` and `tandem-ask` with agy allow
 rules, because Auto's review once held a reviewer's `tandem-verdict` at "Run this
-command?". The review can still ask about other commands, and tandem's stall pause names
-that prompt. Set the autonomy to `full` for a pane that must never ask.
+command?". The allow rules in your own agy `settings.json` carry over, such as an MCP
+server you allowed. The review can still ask about anything else, and tandem's stall pause
+names that prompt. Set the autonomy to `full` for a pane that must never ask.
 
 **A prompt that needs a person means different things for each role.** For the planner,
 tandem only notes it, because someone is sitting at that pane. For a builder or a reviewer,
