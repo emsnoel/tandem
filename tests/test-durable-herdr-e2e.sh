@@ -260,11 +260,16 @@ else
   DRIVER=""
   fake_set_state working
   # Let the last status flips drain: wait until no tick lands for 1 s.
+  # Quiet means the bridge log stopped growing for 1 s. A tick is followed
+  # by the rest of its pass (telling the planner, delivering a notice), and a
+  # message queued during that pass is found by it rather than waking the
+  # bridge, so counting ticks alone is not enough.
+  loglines() { wc -l < "$BLOG" 2>/dev/null | tr -d ' ' || echo 0; }
   settle() {
     local n i=0
     while [ "$i" -lt 10 ]; do
-      n=$(ticks); sleep 1
-      [ "$(ticks)" -eq "$n" ] && return 0
+      n=$(loglines); sleep 1
+      [ "$(loglines)" -eq "$n" ] && return 0
       i=$((i+1))
     done
     return 1
