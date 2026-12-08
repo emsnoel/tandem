@@ -146,6 +146,23 @@ case $rc in
   *)  info "reviewer record cannot be read. Review and build refuse until tandem-pair records one." ;;
 esac
 
+# --- the build run ---
+# A paused run outlives a herdr restart, and the panes can look healthy (#128).
+# A finished or archived run is history and gets no line. Fields 1 and 2 of
+# tandem build status are its state and pause code.
+RUN_OPEN=0
+if tandem build status --root "$ROOT" --fields >"$FIELDS" 2>/dev/null; then
+  { read_field _run_state; read_field _run_code; } <"$FIELDS"
+  case "$_run_state" in
+    paused)
+      RUN_OPEN=1
+      info "run      paused${_run_code:+ ($_run_code)}. For what to do, run: tandem-pause-note --root $ROOT" ;;
+    running|stopping)
+      RUN_OPEN=1
+      info "run      $_run_state" ;;
+  esac
+fi
+
 # --- review state for the active plan ---
 # Same resolution as tandem-review and tandem-handoff, but a missing plan is
 # reported rather than fatal.
@@ -176,7 +193,7 @@ if [[ -n "$PLAN" ]]; then
   _fix=""
   if [[ "$rc" -eq 0 ]]; then
     _id=$(printf '%s' "$_gv" | sed -n '1p')
-    _msg="clean"; _fix="Ready for tandem-handoff."
+    _msg="clean"; (( RUN_OPEN )) || _fix="Ready for tandem-handoff."
   else
     # The reason first and the review id last, with the compared sides between.
     _reason=$(printf '%s\n' "$_gv" | sed -n '1p')
