@@ -1,0 +1,14 @@
+  Running the internal/controller test suite after implementing the usage-limit pause and limit-file cleanup.
+
+○ Thought for 7.5s (Controller tests passed. Shifting focus to implementing the review limit detection in the command package, specifically checking for the usage limit file and exposi...)
+● Edited 7 files (pause_facts.go, build_status_durable.go, build_wait.go, +4)
+○ Running (TANDEM_BUILD_CHECK=1 ./tests/run.sh --only ./cmd/tandem/...) (ctrl+o to expand)
+
+  Running cmd/tandem tests to verify the new usage-limit pause reason and status field.
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ● [01:53:57] TANDEM_BUILD_CHECK=1 ./tests/run.sh --only ./cmd/tandem/... running
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                                                                          auto · Gemini 4 Hydrogen · high · 1 task(s) · /tasks

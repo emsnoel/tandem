@@ -1,0 +1,25 @@
+➜  tandem-wt-fixes agy --model gemini-4-neon-low
+
+      ▄▀▀▄        Antigravity CLI 1.5.26
+     ▀▀▀▀▀▀       emsnoel@gmail.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini 4 Neon (Low)
+   ▄▀▀    ▀▀▄     ~/devpract/tandem-wt-fixes
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> Run this exact shell command as a background task, then end your turn without waiting for it: sleep 45 && echo probe-done
+
+● Ran (sleep 45 && echo probe-done) (ctrl+o to expand)
+
+  Started sleep 45 && echo probe-done as a background task. Logs: ~/.gemini/antigravity-cli/brain/00000000-0000-0000-0000-000000000000/.system_generated/tasks/task-3.log.
+
+  The background task finished after 45s (exit code 0) with output:
+
+    probe-done
+
+  Logs: ~/.gemini/antigravity-cli/brain/00000000-0000-0000-0000-000000000000/.system_generated/tasks/task-3.log
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                                                                                                    auto · Gemini 4 Neon · low
