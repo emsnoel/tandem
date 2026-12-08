@@ -141,15 +141,9 @@ done
 # The names come from the planner's checkout (lib/pair-identity.sh).
 pair_names "$PWD"
 
-# Pane, cwd and status come from one Herdr read, so they cannot disagree.
-# `|| rc=$?` keeps set -e from exiting before the case below. IFS is a tab
-# because a cwd may contain spaces.
-rc=0
-_snap=$(tandem agent snapshot "$BUILDER_NAME" 2>/dev/null) || rc=$?
-case $rc in
-  0) IFS=$'\t' read -r BUILDER_PANE BUILDER_CWD BUILDER_STATUS <<<"$_snap" ;;
-  3)
-    cat >&2 <<'MSG'
+# socket_unreachable: say nothing was delivered, and exit 3 as tandem-ask does.
+socket_unreachable() {
+  cat >&2 <<'MSG'
 tandem-handoff: the Herdr socket is unreachable from this shell.
 
   THE PLAN WAS NOT DELIVERED. Nothing was sent and nothing was queued.
@@ -161,7 +155,17 @@ tandem-handoff: the Herdr socket is unreachable from this shell.
   If you are inside an agent sandbox that denies the socket, this command
   cannot work from there. Run it from the planner pane.
 MSG
-    exit 3 ;;
+  exit 3
+}
+
+# Pane, cwd and status come from one Herdr read, so they cannot disagree.
+# `|| rc=$?` keeps set -e from exiting before the case below. IFS is a tab
+# because a cwd may contain spaces.
+rc=0
+_snap=$(tandem agent snapshot "$BUILDER_NAME" 2>/dev/null) || rc=$?
+case $rc in
+  0) IFS=$'\t' read -r BUILDER_PANE BUILDER_CWD BUILDER_STATUS <<<"$_snap" ;;
+  3) socket_unreachable ;;
   *) die "could not find '$BUILDER_NAME'." ;;
 esac
 
@@ -227,6 +231,12 @@ record_override
 review_gate
 adopt_standing_ruling
 check_planner
+# The server can stop while the checks above run. Ask once more before the old
+# run is archived and a new one made, so a dead server leaves neither (#128).
+if (( ! DRY_RUN )); then
+  rc=0; tandem agent snapshot "$BUILDER_NAME" >/dev/null 2>&1 || rc=$?
+  (( rc != 3 )) || socket_unreachable
+fi
 if (( RESUME_LATEST && ! DRY_RUN )); then
   _archive=$(tandem build archive-stopped --root "$ROOT" --plan "$PLAN_ABS" 2>&1) || die "$_archive"
   _archive_id=$(printf '%s\n' "$_archive" | sed -n 's/^{"archived":"\([0-9a-f]*\)"}$/\1/p')
