@@ -65,7 +65,7 @@ func TestBuilderPromptIsThePersistedPacketWithItsManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	command := shellQuote(filepath.Join(RunDir(root, e.runID), "builder", eff.Nonce))
+	command := shellQuote(filepath.Join(root, "hb", "t1-"+eff.Nonce[:8]))
 	for _, want := range []string{"Implement task 1 of 2 (task-1)", "**Goal:** greet.", "Do the first thing.", "Your task:",
 		command + " --started", command + " --report <file>"} {
 		if !strings.Contains(prompt, want) {
@@ -498,7 +498,7 @@ func TestRestartBetweenPacketAndDeliveryDeliversOnce(t *testing.T) {
 		t.Fatalf("before the restart: %d attempts, %d sends", len(as), len(e.tr.sends))
 	}
 	packet := as[0].PacketHash
-	handback := filepath.Join(RunDir(e.relay, run), "builder", attemptIdentity(e.root, run, as[0].ID, 1).Nonce)
+	handback := filepath.Join(e.relay, "hb", "t1-"+attemptIdentity(e.root, run, as[0].ID, 1).Nonce[:8])
 	if _, err := os.Stat(handback); !os.IsNotExist(err) {
 		t.Fatalf("helper exists before delivery: %v", err)
 	}

@@ -16,7 +16,7 @@ import (
 func packetRequest(cfg runConfig, runID, planHash, startSnapshot, attemptID string, ordinal, total int, spec workflow.TaskSpec, entries []memory.Entry, note string) taskcontext.Request {
 	p := attemptIdentity(cfg.Root, runID, attemptID, ordinal)
 	p.Total, p.Slug, p.Plan, p.Note, p.CheckCommand = total, spec.ID, cfg.PlanPath, note, cfg.CheckCommand
-	p.Handback = builderHandbackPath(cfg, runID, p.Nonce)
+	p.Handback = builderHandbackPath(cfg, p.Task, p.Nonce)
 	return taskcontext.Request{RunID: runID, AttemptID: attemptID, PlanHash: planHash, StartSnapshotHash: startSnapshot,
 		Task: spec, Entries: entries, MaxEstimatedTokens: cfg.ContextLimit,
 		Header: promptHeader(p) + cfg.Settings.prelude(cfg.Root), Footer: cfg.Settings.closing() + promptFooter(p)}
@@ -67,6 +67,7 @@ func promptFooter(p promptData) string {
 	var b strings.Builder
 	command := p.handbackCommand()
 	fmt.Fprintf(&b, "BEFORE YOU EDIT ANYTHING, acknowledge this prompt. It is your first action:\n\n    %s --started\n\n", command)
+	b.WriteString("Run the handback command exactly as written. Never add `|| true` or anything else that hides a failure: if it fails, read the error and run it again.\n\n")
 	b.WriteString("Do the task. Do not commit unless the brief says to.")
 	if p.CheckCommand != "" {
 		b.WriteString(" Tandem runs the project's check itself after you hand back; do not paste its output, and do not run the full check yourself unless the task needs its output.")
@@ -74,8 +75,15 @@ func promptFooter(p promptData) string {
 	b.WriteString(" If a command or a subagent takes long, run it in ONE blocking call with the longest timeout your tool accepts. Do not poll it.")
 	b.WriteString(stopConditions)
 	fmt.Fprintf(&b, "\n\nWhen you finish, write a report (under 20 lines: whether the task is complete, anything you changed that the brief did not ask for, anything you could not verify) and hand it back. %s\n\n    %s --report <file>\n\nAdd --stuck if you could not finish. That call returns immediately. Then stop.", handbackRule, command)
+	if p.Handback != "" {
+		b.WriteString("\n\n" + promptID(p.Nonce))
+	}
 	return b.String()
 }
+
+// promptID names the prompt's nonce, which the short handback path no longer
+// carries. Usage collection finds the builder's conversation by it.
+func promptID(nonce string) string { return "Prompt id: " + nonce + "." }
 
 func (p promptData) handbackCommand() string {
 	if p.Handback != "" {

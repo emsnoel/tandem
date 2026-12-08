@@ -24,7 +24,7 @@ write_builder() {
 # shell execution with spaces and quotes in the path.
 builder_prompt_field() {
   local helper
-  helper=$(printf '%s\n' "$1" | sed -n "s/^    '\([^']*\/builder\/[0-9a-f]*\)' --started$/\1/p" | head -1)
+  helper=$(printf '%s\n' "$1" | sed -n "s/^    '\([^']*\/hb\/t[0-9]*-[0-9a-f]*\)' --started$/\1/p" | head -1)
   [ -n "$helper" ] || return 1
   grep -o -- "--$2 [0-9a-f][0-9a-f]*" "$helper" | head -1 | cut -d' ' -f2
 }

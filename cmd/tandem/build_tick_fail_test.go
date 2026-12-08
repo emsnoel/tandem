@@ -104,7 +104,7 @@ func (e *cliEnv) stuckHandback() string {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	match := regexp.MustCompile(`(?m)^    '([^'\n]+/builder/[0-9a-f]+)' --started$`).FindSubmatch(prompt)
+	match := regexp.MustCompile(`(?m)^    '([^'\n]+/hb/t[0-9]+-[0-9a-f]{8})' --started$`).FindSubmatch(prompt)
 	if match == nil {
 		e.t.Fatal("no builder handback helper in the task prompt")
 	}
