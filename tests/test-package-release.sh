@@ -48,7 +48,7 @@ for want in tandem/tandem tandem/bin/tandem-pair tandem/bin/lib/reviewer.sh \
             tandem/bin/tandem-review tandem/bin/lib/review-deliver.sh tandem/bin/lib/review-classes.txt \
             tandem/bin/lib/review-probes-full.txt tandem/bin/lib/review-probes-diff.txt \
             tandem/bin/lib/review-rules.txt tandem/bin/lib/review-full.txt tandem/bin/lib/review-diff.txt \
-            tandem/bin/lib/pause-note-builder.sh tandem/bin/tandem-bridge tandem/bin/lib/bridge-deliver.sh tandem/bin/lib/bridge-durable.sh \
+            tandem/bin/lib/pause-note-builder.sh tandem/bin/lib/status-mailbox.sh tandem/bin/tandem-bridge tandem/bin/lib/bridge-deliver.sh tandem/bin/lib/bridge-durable.sh \
             tandem/skills/tandem-plan/SKILL.md tandem/skills/tandem-pair/SKILL.md \
             tandem/config/config.toml.example tandem/VERSION tandem/LICENSE; do
   printf '%s\n' "$LIST" | grep -qx "$want" && ok "the tarball holds $want" || nope "the tarball is missing $want"

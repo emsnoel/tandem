@@ -71,4 +71,9 @@ const (
 	// messages would go to that checkout's pair, so tandem does not adopt it.
 	// Only bin/tandem-pair uses this code.
 	ForeignCheckout = 35
+
+	// AgentDrifted: `tandem agent check` found that no agent has a recorded
+	// name, or that the agent runs another kind or model than its record. It
+	// prints the code (gone, kind or model) and what to do, tab-separated.
+	AgentDrifted = 36
 )

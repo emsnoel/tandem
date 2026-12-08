@@ -55,6 +55,9 @@ fake_herdr_install() {
   local bin="$1" fake="$2"
   mkdir -p "$bin" "$fake"
   printf 'idle 10\n' > "$fake/state"; printf 'sess-1\n' > "$fake/session"
+  # The suites pair a claude reviewer unless they say otherwise
+  # (FAKE/kind.reviewer), and herdr reports each agent's own kind.
+  printf 'claude\n' > "$fake/kind.reviewer"
   cat > "$bin/herdr" <<'STUB'
 #!/usr/bin/env bash
 # put FILE VALUE: replace a state file whole, so the fake socket never reads a
@@ -95,6 +98,8 @@ count_read() {
 }
 read -r st seq < "$FAKE/state"; sess=$(cat "$FAKE/session")
 kind=$(cat "$FAKE/kind" 2>/dev/null); kind=${kind:-codex}
+# FAKE/kind.NAME is the kind of one agent, as in a pair of two kinds.
+if [ "$1" = agent ] && [ -n "${3:-}" ] && [ -f "$FAKE/kind.$3" ]; then kind=$(cat "$FAKE/kind.$3"); fi
 if [ "$1" = agent ] && [ -n "${3:-}" ] && [ -f "$FAKE/absent" ] && grep -qxF -- "$3" "$FAKE/absent"; then
   printf '{"error":{"code":"agent_not_found","message":"agent target %s not found"}}\n' "$3" >&2
   exit 1
@@ -110,11 +115,12 @@ case "$1 $2" in
     sep=""; printf '{"id":"x","result":{"agents":['
     for n in builder planner reviewer; do
       [ -f "$FAKE/absent" ] && grep -qxF -- "$n" "$FAKE/absent" && continue
-      nst=$st; nseq=$seq; nsess=$sess
+      nst=$st; nseq=$seq; nsess=$sess; nkind=$kind
+      [ -f "$FAKE/kind.$n" ] && nkind=$(cat "$FAKE/kind.$n")
       [ -f "$FAKE/state.$n" ] && read -r nst nseq < "$FAKE/state.$n"
       [ -f "$FAKE/session.$n" ] && nsess=$(cat "$FAKE/session.$n")
       printf '%s{"agent":"%s","agent_status":"%s","cwd":"%s","name":"%s","pane_id":"w1:%s","state_change_seq":%s,"agent_session":{"value":"%s"}}' \
-        "$sep" "$kind" "$nst" "$REPO" "$n" "$n" "$nseq" "$nsess"
+        "$sep" "$nkind" "$nst" "$REPO" "$n" "$n" "$nseq" "$nsess"
       sep=","
     done
     printf '],"type":"agent_list"}}\n'
