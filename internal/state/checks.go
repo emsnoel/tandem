@@ -96,6 +96,19 @@ func (s *Store) FinishJob(ctx context.Context, jobID, state string) error {
 	return nil
 }
 
+// CancelOpenChecks cancels the attempt's check jobs still pending or running.
+// Only the lease holder runs a check, and it runs one at a time, so a check
+// job still open when that holder starts another was left by a process that
+// died mid-check. Left open, it would keep the run from being archived (#166).
+func (s *Store) CancelOpenChecks(ctx context.Context, attemptID string) error {
+	if err := s.writable(); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET state='cancelled', completed_ms=?
+		WHERE attempt_id=? AND kind='check' AND state IN ('pending','running')`, s.now().UnixMilli(), attemptID)
+	return err
+}
+
 // RecordCheckCertificate stores a check's certificate and completes its job in
 // one transaction. The job must be a running check of the certificate's
 // attempt; a job is completed once.
