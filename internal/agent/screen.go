@@ -55,7 +55,9 @@ func OffMainInput(kind, screen string) (why string, off bool) {
 
 // codexOffMain reads Codex's screen. A dialog names its keys on the last line
 // and always offers Esc ("enter confirm · esc skip"); the main input's last
-// line never does. Only that line marks a dialog, because the transcript above
+// line normally does not. While a turn runs, however, the main footer offers
+// "esc to interrupt" ("← for agents · esc to interrupt ..."), which is busy,
+// not a dialog. Only that line marks a dialog, because the transcript above
 // the input can quote any of this text. What the dialog is comes from its body.
 func codexOffMain(lines []string) (string, bool) {
 	has := func(prefix string) bool { return hasLine(lines, prefix) }
@@ -73,7 +75,7 @@ func codexOffMain(lines []string) (string, bool) {
 		return "", false
 	}
 	keys := strings.TrimSpace(bottom[0])
-	if !strings.Contains(keys, "· esc ") {
+	if !strings.Contains(keys, "· esc ") || strings.Contains(keys, "esc to interrupt") {
 		return "", false
 	}
 	switch {
@@ -298,6 +300,27 @@ var (
 	// an agent still at work.
 	claudeBgManaged = regexp.MustCompile(`·\s+←\s+([1-9]\d*\s+agents?)\s+·\s+↓ to manage`)
 )
+
+const (
+	codexUsageLimitPrefix = "■ You've hit your usage limit"
+	usageLimitBottomLines = 15
+)
+
+// UsageLimit reports whether a pane's screen shows that the CLI hit its usage
+// limit, returning the trimmed message line when hit. Only codex is detected
+// for now; other kinds return false until their messages are known.
+func UsageLimit(kind, screen string) (line string, hit bool) {
+	if screen == "" || kind != "codex" {
+		return "", false
+	}
+	for _, l := range bottomLines(strings.Split(screen, "\n"), usageLimitBottomLines) {
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, codexUsageLimitPrefix) {
+			return t, true
+		}
+	}
+	return "", false
+}
 
 // claudeBusyInBackground reads only Claude Code's footer (the lines below the
 // last horizontal rule, or the last two non-empty lines if no rule is shown),

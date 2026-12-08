@@ -74,8 +74,16 @@ func (c *Controller) WaiveFeatureReview(ctx context.Context, runID, reason, acto
 	if err != nil {
 		return err
 	}
-	return c.d.State.SettleFeatureReview(ctx, state.FeatureSettle{
+	if err := c.d.State.SettleFeatureReview(ctx, state.FeatureSettle{
 		ReviewID: fr.ID, To: state.FeatureReviewWaived, ReasonHash: reasonHash,
 		PromptID: prompt.ID, PromptTo: "cancelled", RunState: "running",
-	})
+	}); err != nil {
+		return err
+	}
+	if run.PauseCode == pauseReview {
+		if cfg, err := c.config(ctx, run); err == nil {
+			clearReviewerLimit(cfg.relay(), run.ID)
+		}
+	}
+	return nil
 }

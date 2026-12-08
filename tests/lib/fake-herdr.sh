@@ -158,8 +158,33 @@ case "$1 $2" in
     lock; put "$FAKE/gets" 0; unlock
     exit 0 ;;
   "agent read")
-    cat "$FAKE/pane" 2>/dev/null
+    if [ -f "$FAKE/pane.$3" ]; then
+      cat "$FAKE/pane.$3" 2>/dev/null
+    else
+      cat "$FAKE/pane" 2>/dev/null
+    fi
     exit 0 ;;
+  "agent wait")
+    target="$3"; shift 3
+    until_list=""; timeout_ms=5000
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --until) until_list="$until_list $2 "; shift 2 ;;
+        --timeout) timeout_ms="$2"; shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    polls=$(( (timeout_ms + 49) / 50 ))
+    [ "$polls" -lt 1 ] && polls=1
+    i=0
+    while [ "$i" -lt "$polls" ]; do
+      read -r cur _ < "$FAKE/state"
+      [ -f "$FAKE/state.$target" ] && read -r cur _ < "$FAKE/state.$target"
+      case "$until_list" in *" $cur "*) exit 0 ;; esac
+      sleep 0.05
+      i=$((i+1))
+    done
+    exit 1 ;;
   "agent send-keys")
     # Logged to FAKE/keys. Enter at FAKE/picker picks its highlighted row,
     # closes it and starts the new conversation, a brief turn as for a reset.

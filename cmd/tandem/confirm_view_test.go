@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -208,5 +210,43 @@ func TestAgentReadyPassesAScreenItDoesNotKnow(t *testing.T) {
 	p.screens = []string{"a screen from a later release\n"}
 	if code := agentReadyCmd(p.deps(), "builder", readyWithin, io.Discard); code != exitcode.OK {
 		t.Fatalf("exit %d", code)
+	}
+}
+
+// A Codex reviewer running end-of-turn hooks shows "esc to interrupt" in its
+// footer. When Herdr reports it working, prompt --as review reports it busy
+// rather than calling the footer a dialog; once settled, even if the screen
+// still holds that footer, nothing is called a dialog.
+func TestPromptAsReviewReportsWorkingCodexAsBusyNotDialog(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "internal", "agent", "testdata", "screens", "codex-working-hooks.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen := string(b)
+
+	p := newPane("working")
+	p.kind = "codex"
+	p.screens = []string{screen}
+	var errb bytes.Buffer
+	code := promptAs(p.deps(), "reviewer", "review", senderPolicies["review"], &errb)
+	if code != exitcode.HerdrError || !strings.HasPrefix(errb.String(), "agent_busy\t") {
+		t.Fatalf("exit %d stderr %q, want agent_busy", code, errb.String())
+	}
+	if strings.Contains(errb.String(), "agent_input_elsewhere") || strings.Contains(errb.String(), "dialog") {
+		t.Errorf("stderr %q called a working footer a dialog", errb.String())
+	}
+	if len(p.prompts) != 0 {
+		t.Errorf("typed %v into a working reviewer", p.prompts)
+	}
+
+	settled := newPane("idle")
+	settled.kind = "codex"
+	settled.screens = []string{screen}
+	errb.Reset()
+	if code := promptAs(settled.deps(), "reviewer", "review", senderPolicies["review"], &errb); code != exitcode.OK || errb.Len() != 0 {
+		t.Fatalf("settled pane: exit %d stderr %q", code, errb.String())
+	}
+	if len(settled.prompts) != 1 {
+		t.Errorf("prompts %v, want one", settled.prompts)
 	}
 }

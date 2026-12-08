@@ -6,6 +6,7 @@
 #   - a builder that starts and goes idle gets one note, and a late handback goes on;
 #   - a handback the tree keeps from applying still pauses with one note;
 #   - a builder held at a dialog gets one note, and a recover after the dialog goes on;
+#   - a builder held by background work gets one note, and a recover after it ends applies its handback;
 #   - a builder idle with no handback is reminded once, then the planner gets one note.
 set -uo pipefail
 . "$(cd "$(dirname "$0")" && pwd)/lib/note-cases.sh"
@@ -100,6 +101,42 @@ fake_set_state working
 td state recover --run "$RUN" --root "$R" >/dev/null 2>"$TMP/err"
 [ "$(state)" = running/ ] && ok "the note's recover continues the run once the dialog is answered" || nope "state $(state): $(cat "$TMP/err")"
 stop_driver
+SILENCE_MS=""
+
+printf '\n== a builder held open by background work: builder_background ==\n'
+# Claude shows a running background shell in its footer while Herdr reports
+# idle (#156). Its handback waits in the queue until the background shell ends.
+SILENCE_MS=3000; new_case background true claude
+start_turn
+fake_set_state idle
+cp "$ROOT_DIR/internal/agent/testdata/screens/claude-background-shell.txt" "$FAKE/pane.builder"
+printf 'work\n' > "$R/file1.txt"; printf 'done\n' > "$TMP/report.md"
+td build event new --root "$R" --kind builder_submitted "${IDENT[@]}" --payload "$TMP/report.md" >/dev/null 2>&1
+bridge_up
+sleep 1
+[ "$(sent_to planner)" = 0 ] && ok "nothing is said inside the window" || nope "early note"
+for _ in $(seq 1 60); do [ "$(sent_to planner)" = 0 ] || break; sleep 0.5; done
+[ "$(state)" = paused/builder_background ] && ok "the run pauses builder_background after the window" || nope "state $(state)"
+[ "$(sent_to builder)" = 1 ] && ok "nothing is typed into the builder pane" || nope "builder prompts: $(sent_to builder)"
+NOTE=$(last_note)
+has "it says background work holds the turn open" "$NOTE" "stopped: the builder's turn is held open by background work it started, so its handback is not applied."
+has "it gives the window the run used" "$NOTE" "The builder's pane stayed held open by background work for 3 seconds."
+has "it names the builder pane" "$NOTE" "Builder pane: builder"
+has "it points to the builder pane's footer" "$NOTE" "Look at the builder pane builder's footer for the running shell or task."
+has "it says to end the background work in the pane" "$NOTE" "End the running shell or task in that pane yourself."
+has "it gives the recover that continues the run" "$NOTE" "tandem build recover --root $R"
+has "it says the held handback applies on the next pass" "$NOTE" "the held handback is applied on the next pass."
+sleep 3
+[ "$(sent_to planner)" = 1 ] && ok "the planner got one note, never repeated" || nope "notes: $(sent_to planner)"
+stop_driver
+# Typing the note to planner moved the shared fake status to working; set it back to idle.
+fake_set_state idle
+td build recover --root "$R" >/dev/null 2>"$TMP/err"
+[ "$(state)" = paused/builder_background ] && ok "a recover while background work runs keeps the pause" || nope "state $(state): $(cat "$TMP/err")"
+rm -f "$FAKE/pane.builder"
+td build recover --root "$R" >/dev/null 2>"$TMP/err"
+[ "$(state)" = running/ ] && ok "recover continues the run once background work ends" || nope "state $(state): $(cat "$TMP/err")"
+[ "$(sent_to reviewer)" = 1 ] && ok "and the held handback is applied and moves to review" || nope "reviewer prompts: $(sent_to reviewer)"
 SILENCE_MS=""
 
 printf '\n== a builder that goes idle without handing back: reminded, then builder_silent ==\n'

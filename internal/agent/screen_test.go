@@ -43,6 +43,8 @@ func TestOffMainInputReadsRealScreens(t *testing.T) {
 		{"claude-trust.txt", "claude", true, "folder-trust prompt"},
 		{"claude-bypass-warning.txt", "claude", true, "Bypass Permissions warning"},
 		{"codex-main.txt", "codex", false, ""},
+		{"codex-usage-limit.txt", "codex", false, ""},
+		{"codex-working-hooks.txt", "codex", false, ""},
 		{"codex-subagent.txt", "codex", true, "sub-agent"},
 		{"codex-command-center.txt", "codex", true, "command center"},
 		{"codex-main-fresh.txt", "codex", false, ""},
@@ -233,5 +235,38 @@ func TestBusyInBackgroundReadsClaudeFooter(t *testing.T) {
 	// Kind-specific: another kind ignores Claude's footer.
 	if why, busy := BusyInBackground("codex", plural); busy {
 		t.Errorf("codex read Claude footer as busy: %q", why)
+	}
+}
+
+func TestUsageLimitReadsCodexBottomLines(t *testing.T) {
+	limitBytes, err := os.ReadFile(filepath.Join("testdata", "screens", "codex-usage-limit.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	limitScreen := string(limitBytes)
+	want := "■ You've hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro) or try again at 11:03 AM."
+	if got, hit := UsageLimit("codex", limitScreen); !hit || got != want {
+		t.Fatalf("UsageLimit(codex, codex-usage-limit.txt) = %q, %v; want %q, true", got, hit, want)
+	}
+
+	mainBytes, err := os.ReadFile(filepath.Join("testdata", "screens", "codex-main.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mainScreen := string(mainBytes)
+	if got, hit := UsageLimit("codex", mainScreen); hit {
+		t.Fatalf("UsageLimit(codex, codex-main.txt) = %q, true; want false", got)
+	}
+
+	// Only the bottom 15 lines with text count: a transcript line further up is ignored.
+	above := want + "\n" + strings.Repeat("transcript line\n", 15) + mainScreen
+	if got, hit := UsageLimit("codex", above); hit {
+		t.Fatalf("UsageLimit(codex, above 15 lines) = %q, true; want false", got)
+	}
+
+	for _, kind := range []string{"claude", "copilot", "agy", ""} {
+		if got, hit := UsageLimit(kind, limitScreen); hit {
+			t.Errorf("UsageLimit(%q, codex-usage-limit.txt) = %q, true; want false", kind, got)
+		}
 	}
 }

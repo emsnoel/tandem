@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -62,7 +64,7 @@ func pauseFacts(ctx context.Context, d *openRun, code, taskID string) string {
 		return clean(featureReviewSummary(ctx, d))
 	case "recovery_blocked":
 		return clean(incidentWhy(ctx, d))
-	case "builder_silent", "builder_blocked":
+	case "builder_silent", "builder_blocked", "builder_background":
 		return quietFact(ctx, d, code, taskID)
 	case "check_failed", "review_failed", "repairs_exhausted", "verification_identity", "verification_stale":
 	default:
@@ -97,8 +99,11 @@ func pauseFacts(ctx context.Context, d *openRun, code, taskID string) string {
 // TANDEM_REMIND_WINDOW_MS can shorten them). A builder tandem reminded paused
 // a remind window after the reminder.
 func quietFact(ctx context.Context, d *openRun, code, taskID string) string {
-	if code == "builder_blocked" {
+	switch code {
+	case "builder_blocked":
 		return "The builder's pane stayed blocked at a dialog for " + windowText(controller.SilenceWindow) + "."
+	case "builder_background":
+		return "The builder's pane stayed held open by background work for " + windowText(controller.SilenceWindow) + "."
 	}
 	if att, err := currentAttempt(ctx, d, taskID); err == nil && controller.Reminded(paths.Relay(d.root), d.run.RunID, att.ID) {
 		return "Tandem reminded the builder to hand back, and its pane then stayed idle for " + windowText(controller.RemindWindow) + "."
@@ -248,4 +253,18 @@ func featureReviewUnknownFact(ctx context.Context, d *openRun, run state.Run) st
 		return ""
 	}
 	return "The reviewer was asked to review the whole feature and no valid reply was recorded."
+}
+
+// reviewerLimitFact is the pause reason for a review_unknown pause when the
+// reviewer hit its usage limit, or "" when none was recorded or unreadable.
+func reviewerLimitFact(d *openRun, run state.Run) string {
+	raw, err := os.ReadFile(filepath.Join(controller.RunDir(paths.Relay(d.root), run.ID), controller.ReviewerLimitFile))
+	if err != nil {
+		return ""
+	}
+	line := strings.TrimSpace(clean(string(raw)))
+	if line == "" {
+		return ""
+	}
+	return "The reviewer hit its usage limit: " + clip(line, incidentBytes)
 }

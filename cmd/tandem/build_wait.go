@@ -52,7 +52,7 @@ func (v statusView) dispatch() string {
 }
 
 // writeStatusFields prints a run's status as the NUL fields `build status` and
-// `build wait` share: state, pause_code, dispatch, pause_reason, task, builder, reviewer, plan, collaboration, task number, task count, attempt, phase, feature review.
+// `build wait` share: state, pause_code, dispatch, pause_reason, task, builder, reviewer, plan, collaboration, task number, task count, attempt, phase, feature review, review limit.
 func writeStatusFields(w io.Writer, out statusDurableOut) int {
 	raw, err := json.Marshal(out)
 	if err != nil {
@@ -70,8 +70,12 @@ func writeStatusFields(w io.Writer, out statusDurableOut) int {
 	if out.Attempt > 0 {
 		attempt = strconv.Itoa(out.Attempt)
 	}
+	limit := ""
+	if out.ReviewLimit {
+		limit = "true"
+	}
 	writeFields(w, out.State, out.PauseCode, v.dispatch(), out.PauseReason, out.Task, out.Builder, out.Reviewer, out.Plan, out.Collaboration,
-		number, strconv.Itoa(out.TaskCount), attempt, out.Phase, out.FeatureReview)
+		number, strconv.Itoa(out.TaskCount), attempt, out.Phase, out.FeatureReview, limit)
 	return exitcode.OK
 }
 

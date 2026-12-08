@@ -13,17 +13,57 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/emsnoel/tandem/internal/agent"
 	"github.com/emsnoel/tandem/internal/runner"
 	"github.com/emsnoel/tandem/internal/state"
 	"github.com/emsnoel/tandem/internal/workflow"
 )
 
+// ReviewerLimitFile is the file in a run's directory holding the reviewer's
+// usage-limit line while the run is paused for it.
+const ReviewerLimitFile = "reviewer-limit.txt"
+
 // paneReviewLines is how much of the reviewer's pane is searched for the reply.
 const paneReviewLines = 400
+
+func reviewerLimitPath(relay, runID string) string {
+	return filepath.Join(RunDir(relay, runID), ReviewerLimitFile)
+}
+
+// clearReviewerLimit removes the recorded usage-limit line when a review pause
+// is cleared.
+func clearReviewerLimit(relay, runID string) {
+	_ = os.Remove(reviewerLimitPath(relay, runID))
+}
+
+// pauseForReviewerLimit writes the reviewer's usage-limit line to the run's
+// directory before pausing the run as review_unknown on that review.
+func (c *Controller) pauseForReviewerLimit(ctx context.Context, run state.Run, cfg runConfig, jobID, promptID, line string) error {
+	if err := atomicWrite(RunDir(cfg.relay(), run.ID), ReviewerLimitFile, []byte(line+"\n")); err != nil {
+		return err
+	}
+	return c.d.State.SetRunPausedFor(ctx, run.ID, pauseReview, jobID, promptID)
+}
+
+// cachedPaneReader reads name's pane at most once and remembers its text.
+func cachedPaneReader(ctx context.Context, pr runner.PaneReader, name string) (func(string) string, func() string) {
+	var done bool
+	var screen string
+	text := func() string {
+		if !done {
+			done = true
+			screen, _ = pr.ReadAgent(ctx, name, paneReviewLines)
+		}
+		return screen
+	}
+	return func(string) string { return text() }, text
+}
 
 // readPaneReviews records the replies of the run's open pane reviews.
 func (c *Controller) readPaneReviews(ctx context.Context, run state.Run, cfg runConfig) error {
@@ -81,11 +121,12 @@ func (c *Controller) readPaneReview(ctx context.Context, pr runner.PaneReader, r
 		return err
 	}
 	kind, name := cfg.agentFor(*prompt)
+	pane, paneScreen := cachedPaneReader(ctx, pr, name)
 	texts := replyTexts{
 		// The CLI's own log holds the reply whole; the pane may show only its end.
 		func(jobID string) string { return c.loggedReplies(ctx, run, kind, obs.Session, jobID) },
 		// A pane that cannot be read now is read on the next pass.
-		func(string) string { text, _ := pr.ReadAgent(ctx, name, paneReviewLines); return text },
+		pane,
 	}
 	for _, job := range jobs {
 		if job.State != "running" {
@@ -102,6 +143,11 @@ func (c *Controller) readPaneReview(ctx context.Context, pr runner.PaneReader, r
 			continue
 		}
 		if raw == nil {
+			if run.State == "running" {
+				if line, hit := agent.UsageLimit(kind, paneScreen()); hit {
+					return c.pauseForReviewerLimit(ctx, run, cfg, job.ID, prompt.ID, line)
+				}
+			}
 			continue
 		}
 		if _, err := c.RecordReviewRaw(ctx, run.ID, raw); err != nil {

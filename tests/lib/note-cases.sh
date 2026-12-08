@@ -50,12 +50,13 @@ last_note() {
   local n; n=$(grep -n "^planner$TAB" "$FAKE/prompts" | tail -1 | cut -d: -f1)
   [ -z "$n" ] || cat "$FAKE/prompt.$n.txt"
 }
-# new_case NAME CHECK: a fresh checkout with a run that has not been ticked.
+# new_case NAME CHECK [BUILDER_KIND]: a fresh checkout with a run that has not been ticked.
 new_case() {
   C=$1; R="$TMP/$1"; cp -R "$BASE" "$R"
-  rm -rf "$FAKE/prompts" "$FAKE"/prompt.*.txt "$FAKE/resets" "$FAKE/pane" "$FAKE/swallow" "$CODEX_HOME"
+  rm -rf "$FAKE/prompts" "$FAKE"/prompt.*.txt "$FAKE/resets" "$FAKE/pane" "$FAKE"/pane.* "$FAKE/swallow" "$FAKE/kind" "$CODEX_HOME"
+  [ -n "${3:-}" ] && printf '%s\n' "$3" > "$FAKE/kind"
   fake_set_state idle; fake_pin planner idle 10
-  td build start --plan "$R/plan.md" --root "$R" --builder builder --planner planner --builder-kind codex \
+  td build start --plan "$R/plan.md" --root "$R" --builder builder --planner planner --builder-kind "${3:-codex}" \
     --reviewer reviewer --reviewer-kind claude --check "$2" >/dev/null 2>"$TMP/err" || nope "$1: start failed: $(cat "$TMP/err")"
 }
 # once_only: another pass does not repeat the note.

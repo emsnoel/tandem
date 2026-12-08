@@ -167,8 +167,8 @@ MSG
   _werrtxt=$(cat "$_werr" 2>/dev/null || true); rm -f "$_werr"
   # Printed at the timeout too: the state, its pause code, the first unfinished
   # task's dispatch, the pause reason, the task, the builder and reviewer panes, the plan, the collaboration,
-  # the task number and count, the attempt, the phase and feature_review, the 14th. It is open, unsent, failed or changed, and empty otherwise.
-  { read_field _state; read_field _code; read_field _disp; read_field _reason; read_field _task; read_field _builder; read_field _reviewer; read_field _plan; read_field _collab; read_field _; read_field _; read_field _; read_field _; read_field _feature; } <"$FIELDS"
+  # the task number and count, the attempt, the phase, feature_review (open, unsent, failed or changed) and review_limit (the 15th).
+  { read_field _state; read_field _code; read_field _disp; read_field _reason; read_field _task; read_field _builder; read_field _reviewer; read_field _plan; read_field _collab; read_field _; read_field _; read_field _; read_field _; read_field _feature; read_field _limit; } <"$FIELDS"
   if [[ -n "$RESUMED_FROM" ]]; then
     resume_notice "$RUN_ID" "$RESUMED_FROM" "${_task:-its next task}" "$CARRIED" "$ACCEPTED_BEFORE"
   fi
@@ -184,7 +184,7 @@ MSG
       printf 'tandem-handoff: run %s paused (%s) and needs a person; the task was not confirmed as sent.\n\n' "$RUN_ID" "${_code:-no code}" >&2
       _rc=23
     fi
-    pause_note "$_code" "$RUN_ID" "$ROOT" "$_task" "$_builder" "$_reviewer" "$_reason" "$_plan" "$_collab" "$MAILBOX" "$_feature" >&2
+    pause_note "$_code" "$RUN_ID" "$ROOT" "$_task" "$_builder" "$_reviewer" "$_reason" "$_plan" "$_collab" "$MAILBOX" "$_feature" "$_limit" >&2
     exit "$_rc"
   fi
   if [[ -n "$_state" && "$_state" != running ]]; then

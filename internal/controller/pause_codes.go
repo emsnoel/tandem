@@ -17,6 +17,7 @@ func PauseCodes() []string {
 		pauseStopped, pausePlanChanged, pauseContext, pauseMemory, pauseIncomplete,
 		pauseAgentExited, pauseNoReviewer, pauseAgentUnsupported, pauseRecovery,
 		pauseVerificationIdentity, pauseVerificationStale, pauseBuilderSilent, pauseBuilderBlocked,
+		pauseBuilderBackground,
 	}
 	sort.Strings(codes)
 	return codes

@@ -80,6 +80,14 @@ OUT=$(pause_note review_unknown "$RUN" /r task-7 b rev "No valid review in the p
 has "review_unknown includes the reason facts" "$OUT" "No valid review in the pane."
 has "review_unknown reads the reviewer pane" "$OUT" "herdr agent read rev"
 has "review_unknown records the result" "$OUT" "tandem build review-record --result FILE --root /r"
+OUT=$(pause_note review_unknown "$RUN" /r task-7 b rev "The reviewer hit its usage limit: ■ You've hit your usage limit. Upgrade to Pro (...) or try again at 11:03 AM." "" "" /m "" true)
+has "review_unknown with usage limit shows the limit line" "$OUT" "The reviewer hit its usage limit: ■ You've hit your usage limit."
+has "review_unknown with usage limit says to wait or switch reviewer" "$OUT" "Wait until the limit resets (the time is in the line above), or pair a reviewer of another kind."
+has "review_unknown with usage limit gives tandem-pair --reviewer KIND" "$OUT" "tandem-pair --reviewer KIND"
+has "review_unknown with usage limit keeps the waive recovery step" "$OUT" "tandem build accept --task task-7 --waive review --because WHY --root /r"
+has "review_unknown with usage limit keeps the restart steps" "$OUT" "Or restart the run instead:"
+lack "review_unknown with usage limit does not tell planner to read reply" "$OUT" "Read the reviewer pane for its reply"
+lack "review_unknown with usage limit does not ask for review-record" "$OUT" "tandem build review-record"
 OUT=$(pause_note writer_unknown "$RUN" /r task-7 bldr rev "")
 has "writer_unknown names the builder pane" "$OUT" "bldr"
 has "writer_unknown settles the delivery" "$OUT" "tandem state settle-delivery --run $RUN --effect EFFECT --abandon --because WHY --root /r"
@@ -110,6 +118,14 @@ has "builder_blocked names the builder pane" "$OUT" "Look at the builder pane bl
 has "builder_blocked says to answer it in the pane" "$OUT" "Answer the dialog in that pane yourself."
 has "builder_blocked continues with state recover" "$OUT" "tandem state recover --run $RUN --root /r"
 has "builder_blocked offers the restart route" "$OUT" "Or restart the run instead:"
+OUT=$(pause_note builder_background "$RUN" /r task-7 bldr rev "The builder's pane stayed held open by background work for 10 minutes.")
+has "builder_background says background work holds the turn" "$OUT" "stopped: the builder's turn is held open by background work it started, so its handback is not applied."
+has "builder_background gives the window from its fact" "$OUT" "stayed held open by background work for 10 minutes."
+has "builder_background names the builder pane" "$OUT" "Look at the builder pane bldr's footer for the running shell or task."
+has "builder_background says to end it in the pane" "$OUT" "End the running shell or task in that pane yourself."
+has "builder_background continues with build recover" "$OUT" "tandem build recover --root /r"
+has "builder_background says the held handback applies on the next pass" "$OUT" "the held handback is applied on the next pass."
+has "builder_background offers the restart route" "$OUT" "Or restart the run instead:"
 OUT=$(pause_note dispatch_failed "$RUN" /r "" bldr "" "pane says: bad model")
 has "dispatch_failed keeps the reason" "$OUT" "pane says: bad model"
 has "dispatch_failed restarts" "$OUT" "tandem state archive --run $RUN --root /r"
@@ -255,6 +271,7 @@ chmod +x "$TMP/bin/tandem"
 ln -s "$ROOT_DIR/bin/tandem-pause-note" "$TMP/bin/tandem-pause-note"
 PN() { env PATH="$TMP/bin:$PATH" "$@"; }
 fields() { printf '%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0' "$@" > "$TMP/status"; }
+fields15() { printf '%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0' "$@" > "$TMP/status"; }
 
 fields paused stuck sent "It said stuck." task-3 bldr rev "/p/my plan.md" COLL9
 OUT=$(PN STATE_FILE="$TMP/status" tandem-pause-note --root "$SPACED" 2>&1); RC=$?
@@ -277,6 +294,10 @@ OUT=$(PN NO_RUN=1 tandem-pause-note --root /r 2>&1); RC=$?
 [ "$RC" -eq 0 ] && has "no run says so" "$OUT" "no run" || nope "no run: rc $RC: $OUT"
 OUT=$(PN tandem-pause-note 2>&1); RC=$?
 [ "$RC" -ne 0 ] && ok "a missing --root is refused" || nope "missing --root accepted: $OUT"
+fields15 paused review_unknown sent "The reviewer hit its usage limit: ■ You've hit your usage limit. try again at 11:03 AM." task-3 bldr rev "/p/plan.md" "" "3" "3" "1" "" "" true
+OUT=$(PN STATE_FILE="$TMP/status" tandem-pause-note --root /r 2>&1); RC=$?
+[ "$RC" -eq 0 ] && has "tandem-pause-note passes review_limit to pause_note" "$OUT" "tandem-pair --reviewer KIND" || nope "review_limit: rc $RC: $OUT"
+lack "tandem-pause-note with review_limit omits read-the-reply" "$OUT" "Read the reviewer pane for its reply"
 
 printf '\ntests/test-pause-notes: passed %d, failed %d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

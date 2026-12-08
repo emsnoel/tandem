@@ -124,5 +124,11 @@ func (c *Controller) reopenFeatureReview(ctx context.Context, run state.Run, cfg
 	if err := c.d.State.SetFeatureReviewPrompt(ctx, fr.ID, eff.ID); err != nil {
 		return err
 	}
-	return c.d.State.SetRunState(ctx, run.ID, "running", "")
+	if err := c.d.State.SetRunState(ctx, run.ID, "running", ""); err != nil {
+		return err
+	}
+	if run.State == "paused" && run.PauseCode == pauseReview {
+		clearReviewerLimit(cfg.relay(), run.ID)
+	}
+	return nil
 }

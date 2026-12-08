@@ -10,7 +10,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/emsnoel/tandem/internal/controller"
 	"github.com/emsnoel/tandem/internal/exitcode"
+	"github.com/emsnoel/tandem/internal/paths"
 	"github.com/emsnoel/tandem/internal/state"
 	"github.com/emsnoel/tandem/internal/workflow"
 )
@@ -300,5 +302,33 @@ func TestLongFindingPathIsBounded(t *testing.T) {
 	recordReview(t, open, d, "failed", `{"severity":"high","path":"`+strings.Repeat("p/", 2000)+`","disposition":"open","message":"m","start_line":null,"end_line":null}`)
 	if got := reasonOf(t, open); len(got) > 1000 {
 		t.Fatalf("path not bounded: %d", len(got))
+	}
+}
+
+func TestReviewUnknownUsageLimitReasonAndField(t *testing.T) {
+	d, open := openPaused(t, "review_unknown")
+	dir := controller.RunDir(paths.Relay(d.root), open.run.RunID)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	limitLine := "■ You've hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro) or try again at 11:03 AM."
+	if err := os.WriteFile(filepath.Join(dir, controller.ReviewerLimitFile), []byte(limitLine+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := durableStatus(open)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "The reviewer hit its usage limit: " + limitLine
+	if got.PauseReason != want || !got.ReviewLimit {
+		t.Fatalf("status = %+v; want PauseReason %q and ReviewLimit true", got, want)
+	}
+	rc, raw, errOut := runCapture(t, "build", "status", "--root", d.root, "--state-home", d.home, "--fields")
+	if rc != exitcode.OK {
+		t.Fatalf("build status --fields rc %d: %s", rc, errOut)
+	}
+	f := nulFields(t, raw)
+	if len(f) != 15 || f[3] != want || f[14] != "true" {
+		t.Fatalf("fields = %q, want reason %q and review_limit true", f, want)
 	}
 }

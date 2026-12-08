@@ -61,6 +61,23 @@ $indented"
   fi
 }
 
+# wait_reviewer: wait for a working reviewer to finish its turn before resetting
+# and delivering the review. Uses the same wait budget as the builder path.
+wait_reviewer() {
+  [[ "$TARGET_STATUS" == working ]] || return 0
+  local wait_s="${TANDEM_REVIEW_WAIT_S:-${TANDEM_DISPATCH_WAIT_S:-120}}"
+  [[ "$wait_s" =~ ^[1-9][0-9]*$ ]] || wait_s=120
+  info "$TARGET_ROLE is still working; waiting up to ${wait_s}s for its turn to end..."
+  local wrc=0
+  tandem agent wait "$TARGET_NAME" --until idle --until done --timeout "$(( wait_s * 1000 ))" >/dev/null 2>&1 || wrc=$?
+  TARGET_STATUS=$(tandem agent status "$TARGET_NAME" 2>/dev/null || printf 'unknown')
+  [[ "$TARGET_STATUS" == blocked ]] \
+    && die "$TARGET_ROLE is blocked at a dialog. Inspect pane $TARGET_PANE and clear it first."
+  if (( wrc != 0 )) || [[ "$TARGET_STATUS" != idle && "$TARGET_STATUS" != done ]]; then
+    die "$TARGET_ROLE is still $TARGET_STATUS after ${wait_s}s; nothing was sent. Wait for pane $TARGET_PANE to finish, then re-run this command."
+  fi
+}
+
 # send_review: reset the reviewer's conversation, send REVIEW_PROMPT, and exit
 # with the outcome.
 send_review() {
@@ -127,6 +144,7 @@ MSG
   esac
   case "$_code" in
     agent_blocked)        die "$TARGET_ROLE is waiting at an approval or question dialog; nothing was sent. Inspect pane $TARGET_PANE." ;;
+    agent_busy)           die "$_msg. Wait for pane $TARGET_PANE to finish, then re-run this command." ;;
     agent_input_elsewhere) die "$_msg. Return pane $TARGET_PANE to its main conversation, then re-run this command." ;;
     agent_prompt_stalled) die "prompt sent but the $TARGET_ROLE showed no lifecycle change. Inspect pane $TARGET_PANE." ;;
     *)                    die "could not prompt the $TARGET_ROLE: ${_msg:-unknown error}. NOTHING WAS SENT." ;;

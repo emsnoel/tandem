@@ -213,6 +213,30 @@ review
 [ ! -s "$FAKE/prompts" ] && ok "nothing is typed" || nope "prompted: $(sent_to)"
 rm -f "$FAKE/picker" "$FAKE/keys" "$FAKE/pane"
 
+printf '\n== Codex running end-of-turn hooks is working, not at a dialog (issue 153) ==\n'
+cp "$SCREENS/codex-working-hooks.txt" "$FAKE/pane"
+rm -f "$FAKE/prompts" "$FAKE/resets"
+fake_set_state working
+OUT=$(cd "$REPO" && env -u HERDR_DECISION PATH="$TMP/bin:$ROOT_DIR/bin:/usr/bin:/bin" \
+      HERDR_ENV=1 FAKE="$FAKE" REPO="$REPO" TANDEM_REVIEW_WAIT_S=1 tandem-review "$PLAN" 2>&1); RC=$?
+[ "$RC" -ne 0 ] && ok "a reviewer that stays working stops the review" || nope "still working (rc $RC: $OUT)"
+has "reports the reviewer is still working" "$OUT" "reviewer is still working"
+hasno "does not tell the planner to return from a dialog" "$OUT" "Return pane"
+[ ! -s "$FAKE/resets" ] && [ ! -s "$FAKE/prompts" ] && ok "nothing is reset or typed while working" || nope "typed: $(sent_to) $(resets)"
+
+rm -f "$FAKE/prompts" "$FAKE/resets"
+fake_set_state working
+( sleep 0.2; fake_set_state idle ) &
+WAITER=$!
+OUT=$(cd "$REPO" && env -u HERDR_DECISION PATH="$TMP/bin:$ROOT_DIR/bin:/usr/bin:/bin" \
+      HERDR_ENV=1 FAKE="$FAKE" REPO="$REPO" TANDEM_REVIEW_WAIT_S=5 tandem-review "$PLAN" 2>&1); RC=$?
+wait "$WAITER" 2>/dev/null || true
+[ "$RC" -eq 0 ] && ok "waits for a working reviewer and sends once idle" || nope "wait for working (rc $RC: $OUT)"
+[ "$(resets)" = "reviewer:/new " ] && ok "resets after the reviewer finishes" || nope "resets: $(resets)"
+[ "$(sent_to)" = "reviewer " ] && ok "delivers the review after waiting" || nope "prompted: $(sent_to)"
+rm -f "$FAKE/pane"
+fake_set_state idle
+
 printf '\n== no builder recorded: nothing is sent ==\n'
 mv "$MB/builder.json" "$MB/builder.json.bak"
 review

@@ -33,6 +33,11 @@ has "an unsent feature review is typed again by recover" "$OUT" "tandem build re
 has "and can be finished without the review" "$OUT" "tandem build accept --feature-review --because"
 lack "it offers no review-record" "$OUT" "review-record"
 lack "and no task waive" "$OUT" "--task"
+OUT=$(pause_note review_unknown "$RUN" /r "" b rev "The reviewer hit its usage limit: ■ You've hit your usage limit. try again at 11:03 AM." "" "" /m open true)
+has "an open feature review with usage limit offers wait or switch" "$OUT" "tandem-pair --reviewer KIND"
+has "and still offers recover" "$OUT" "tandem build recover --feature-review --root /r"
+has "and still offers accept" "$OUT" "tandem build accept --feature-review --because"
+lack "and does not tell planner to read a reply" "$OUT" "Read the reviewer pane for its reply"
 
 printf '\n== feature_review ==\n'
 OUT=$(pause_note feature_review "$RUN" /r task-7 b r "")

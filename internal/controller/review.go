@@ -136,7 +136,7 @@ func (c *Controller) clearReviewPause(ctx context.Context, runID string, raw []b
 	if err := json.Unmarshal(raw, &result); err != nil {
 		return err
 	}
-	run, _, err := c.load(ctx, runID)
+	run, cfg, err := c.load(ctx, runID)
 	if err != nil {
 		return err
 	}
@@ -144,7 +144,7 @@ func (c *Controller) clearReviewPause(ctx context.Context, runID string, raw []b
 	if err != nil {
 		return err
 	}
-	return c.resolveReviewPrompts(ctx, run, att, result.JobID, "acknowledged")
+	return c.resolveReviewPrompts(ctx, run, cfg, att, result.JobID, "acknowledged")
 }
 
 // completion establishes that the reviewer is finished and says what is known
@@ -253,7 +253,7 @@ func (c *Controller) recordReview(ctx context.Context, runID string, raw []byte,
 // resolveReviewPrompts settles every open review prompt of the attempt as to,
 // and clears the run's review_unknown pause when it waits on job, or, with job
 // "", on any of those prompts' jobs (state.ResolveReviewPrompt).
-func (c *Controller) resolveReviewPrompts(ctx context.Context, run state.Run, att workflow.Attempt, job, to string) error {
+func (c *Controller) resolveReviewPrompts(ctx context.Context, run state.Run, cfg runConfig, att workflow.Attempt, job, to string) error {
 	effects, err := c.d.State.RunEffects(ctx, run.ID)
 	if err != nil {
 		return err
@@ -266,8 +266,12 @@ func (c *Controller) resolveReviewPrompts(ctx context.Context, run state.Run, at
 		if pauseJob == "" {
 			pauseJob = e.JobID
 		}
-		if _, err := c.d.State.ResolveReviewPrompt(ctx, run.ID, pauseJob, e.ID, to); err != nil {
+		cleared, err := c.d.State.ResolveReviewPrompt(ctx, run.ID, pauseJob, e.ID, to)
+		if err != nil {
 			return err
+		}
+		if cleared {
+			clearReviewerLimit(cfg.relay(), run.ID)
 		}
 	}
 	return nil
@@ -315,7 +319,7 @@ func (c *Controller) Waive(ctx context.Context, runID, taskID, scope, reason, ac
 	if scope == "review" {
 		// A waived review is not waited for: its prompts are moot, and a
 		// review_unknown pause waiting on one of them has nothing left to wait for.
-		if err := c.resolveReviewPrompts(ctx, run, *att, "", "cancelled"); err != nil {
+		if err := c.resolveReviewPrompts(ctx, run, cfg, *att, "", "cancelled"); err != nil {
 			return err
 		}
 		if err := c.d.State.CancelReviewJobs(ctx, att.ID); err != nil {
