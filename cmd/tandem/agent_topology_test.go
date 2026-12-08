@@ -13,7 +13,7 @@ import (
 // stubHerdr puts a herdr on PATH that prints list for `agent list`.
 func stubHerdr(t *testing.T, list string) {
 	t.Helper()
-	stubHerdrAnswers(t, map[string]string{"agent list": list})
+	stubHerdrAnswers(t, map[string]string{"agent list": list, "pane list": `{"result":{"panes":[]}}`})
 }
 
 // stubHerdrAnswers puts a herdr on PATH that prints answers["$1 $2"] and
@@ -158,6 +158,23 @@ func TestAgentAdoptableEmptyWhenNone(t *testing.T) {
 	})
 	if got := fields(out); rc != exitcode.OK || len(got) != 2 || got[0] != "w1:p3" || got[1] != "codex" {
 		t.Fatalf("rc %d, fields %q", rc, got)
+	}
+}
+
+// After a herdr restart the old reviewer can be unnamed but still labeled.
+// adoptable reads the labels and does not offer it as the builder (#128).
+func TestAgentAdoptableSkipsAnUnnamedPaneLabeledReviewer(t *testing.T) {
+	stubHerdrAnswers(t, map[string]string{
+		"agent list": `{"result":{"agents":[
+			{"pane_id":"w1:p1","agent":"claude","name":"planner","agent_status":"idle","tab_id":"w1:t1"},
+			{"pane_id":"w1:p2","agent":"codex","name":null,"agent_status":"idle","tab_id":"w1:t1"}]}}`,
+		"pane list": `{"result":{"panes":[{"pane_id":"w1:p1","label":"planner (claude)"},{"pane_id":"w1:p2","label":"reviewer (codex)"}]}}`,
+	})
+	out, rc := captureStdoutRC(t, func() int {
+		return cmdAgent([]string{"adoptable", "--exclude-pane", "w1:p1", "--tab", "w1:t1", "--kind", "codex"})
+	})
+	if rc != exitcode.OK || out != "" {
+		t.Fatalf("the old reviewer was offered as the builder: rc %d, out %q", rc, out)
 	}
 }
 

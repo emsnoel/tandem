@@ -128,6 +128,12 @@ func cmdAgentAdoptable(args []string) int {
 			return exitcode.NarrowingRefused
 		}
 	}
+	// The labels tell an unnamed old reviewer from a builder (#128). tandem-pair
+	// sets them best-effort, so without them adoption goes on as before.
+	labels, _ := herdr.PaneLabels()
+	for i := range agents {
+		agents[i].Label = labels[agents[i].PaneID]
+	}
 	if a := herdr.Adoptable(agents, *exclude, *tab, *kind); a != nil {
 		writeFields(os.Stdout, a.PaneID, a.Kind)
 	}

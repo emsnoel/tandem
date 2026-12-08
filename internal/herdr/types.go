@@ -20,6 +20,9 @@ type Agent struct {
 	// pane, however brief, so a change between two polls still shows. 0 when
 	// absent.
 	StateChangeSeq int `json:"state_change_seq"`
+	// Label is the pane's label, which tandem-pair sets to "role · who (kind)".
+	// `herdr agent list` leaves it out; PaneLabels reads it.
+	Label string `json:"label"`
 }
 
 // listEnvelope, getEnvelope and errEnvelope describe herdr's JSON responses.

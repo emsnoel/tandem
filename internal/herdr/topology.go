@@ -84,13 +84,18 @@ func Unnamed(agents []Agent, excludePane, tab string) []Agent {
 }
 
 // Adoptable returns the one unnamed agent bin/tandem-pair may adopt as the
-// builder: one of Unnamed, and of kind when kind is set. It returns nil for none
-// or several, so a config change never starts a second builder beside a running
-// one.
+// builder: one of Unnamed, of kind when kind is set, and not labeled as a
+// reviewer or a planner. It returns nil for none or several, so a config change
+// never starts a second builder beside a running one.
 func Adoptable(agents []Agent, excludePane, tab, kind string) *Agent {
 	var found *Agent
 	for _, a := range Unnamed(agents, excludePane, tab) {
 		if kind != "" && a.Kind != kind {
+			continue
+		}
+		// A herdr restart can drop the names and keep the labels. An unnamed
+		// pane labeled as a reviewer or a planner is not a builder (#128).
+		if r := labelRole(a.Label); r == "reviewer" || r == "planner" {
 			continue
 		}
 		if found != nil {
@@ -99,6 +104,17 @@ func Adoptable(agents []Agent, excludePane, tab, kind string) *Agent {
 		found = &a
 	}
 	return found
+}
+
+// labelRole is the role a tandem-pair pane label names: "planner", "builder"
+// or "reviewer", or "" for any other label.
+func labelRole(label string) string {
+	for _, r := range []string{"planner", "builder", "reviewer"} {
+		if label == r || strings.HasPrefix(label, r+" ") {
+			return r
+		}
+	}
+	return ""
 }
 
 // CountUnder counts the agents of kind working at root or below it, leaving

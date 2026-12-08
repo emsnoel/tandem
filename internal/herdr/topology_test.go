@@ -197,3 +197,30 @@ func TestFindPane(t *testing.T) {
 		t.Fatalf("got %+v, want nil", a)
 	}
 }
+
+// A herdr restart can drop a pair's names and keep its pane labels. The old
+// reviewer, now unnamed, was offered as the builder to adopt (#128). A pane
+// tandem labeled as a reviewer or a planner is never adopted. One labeled as
+// the builder is: that is the builder whose name was lost.
+func TestAdoptableSkipsAPaneLabeledAsAnotherRole(t *testing.T) {
+	labeled := func(pane, label string) Agent {
+		a := ag(pane, "codex", "", "t1")
+		a.Label = label
+		return a
+	}
+	for _, label := range []string{"reviewer (codex)", "reviewer · feat-x (codex)", "planner (claude)"} {
+		if a := Adoptable([]Agent{labeled("w1:p2", label)}, "w1:p1", "t1", ""); a != nil {
+			t.Errorf("a pane labeled %q was adoptable", label)
+		}
+	}
+	for _, label := range []string{"", "builder (codex)", "builder · feat-x (codex)", "reviewers' notes"} {
+		if a := Adoptable([]Agent{labeled("w1:p2", label)}, "w1:p1", "t1", ""); a == nil {
+			t.Errorf("a pane labeled %q was not adoptable", label)
+		}
+	}
+	// The labeled reviewer does not count against the one unnamed builder.
+	agents := []Agent{labeled("w1:p2", "reviewer (codex)"), labeled("w1:p3", "builder (codex)")}
+	if a := Adoptable(agents, "w1:p1", "t1", ""); a == nil || a.PaneID != "w1:p3" {
+		t.Errorf("got %+v, want the builder pane", a)
+	}
+}
