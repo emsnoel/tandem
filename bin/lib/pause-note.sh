@@ -249,8 +249,14 @@ pause_note() {
     builder_blocked) _pn_builder_blocked "$run" "$root" "$builder" ;;
     builder_background) _pn_builder_background "$run" "$root" "$builder" ;;
     dispatch_failed)
-      _pn_step "Fix the builder pane ${builder:-NAME}. A model the CLI rejects, an expired login, a used-up quota or a startup dialog looks like this. Re-run tandem-pair if the pane is gone."
-      _pn_step "If the pair has no reviewer: $REVIEWER_REMEDY"
+      if [[ "$reason" == *server_not_running* ]]; then
+        # The server went away, not the builder (#128).
+        _pn_step "Start the Herdr server again and attach to its panes."
+        _pn_step "Check the pair. A restart can leave a pane without its agent's name, or start the agent again without tandem's flags, such as its model. Re-run tandem-pair if tandem-status names a problem." "tandem-status"
+      else
+        _pn_step "Fix the builder pane ${builder:-NAME}. A model the CLI rejects, an expired login, a used-up quota or a startup dialog looks like this. Re-run tandem-pair if the pane is gone."
+        _pn_step "If the pair has no reviewer: $REVIEWER_REMEDY"
+      fi
       restart_steps "$run" "$root" ;;
     agent_exited) _pn_agent_exited "$run" "$root" "$builder" "$reviewer" ;;
     no_reviewer)

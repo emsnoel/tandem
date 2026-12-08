@@ -129,6 +129,12 @@ has "builder_background offers the restart route" "$OUT" "Or restart the run ins
 OUT=$(pause_note dispatch_failed "$RUN" /r "" bldr "" "pane says: bad model")
 has "dispatch_failed keeps the reason" "$OUT" "pane says: bad model"
 has "dispatch_failed restarts" "$OUT" "tandem state archive --run $RUN --root /r"
+# A herdr server that went away is the cause, not the builder pane (#128).
+OUT=$(pause_note dispatch_failed "$RUN" /r "" bldr "" "$(printf 'server_not_running\tno herdr server is running at /h/herdr.sock')")
+has "a dead server says to start Herdr again" "$OUT" "Start the Herdr server again"
+has "and to check the pair, whose panes may have lost their names or flags" "$OUT" "tandem-status"
+has "and still restarts the run" "$OUT" "tandem build stop --root /r"
+case "$OUT" in *"Fix the builder pane"*) nope "a dead server blames the builder pane" ;; *) ok "and does not blame the builder pane" ;; esac
 OUT=$(pause_note context_too_large "$RUN" /r task-1 b r "")
 has "context_too_large offers a larger limit" "$OUT" "--context-limit N"
 OUT=$(restart_steps "$RUN" /r)
