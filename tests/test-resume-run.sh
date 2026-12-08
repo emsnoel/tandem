@@ -275,5 +275,26 @@ ST=$(td tandem build status --root "$R" --json | jq -r '[.tasks[] | select(.acce
 NEW=$(task_prompts | tail -n +"$((BEFORE+1))")
 [ "$NEW" = "Implement task 1 of 3" ] && ok "it starts again at task 1" || nope "prompts after opening edit: $NEW"
 
+printf '\n== a finished run does not block a handoff of another plan (#163) ==\n'
+R="$TMP/repo5"; mkrepo "$R"; R=$(cd "$R" && pwd -P); : > "$FAKE/prompts"; fake_set_state idle
+OUT=$(handoff); rc=$?
+RUN_A=$(run_id)
+[ "$rc" -eq 0 ] && ok "a run starts ($RUN_A)" || { nope "handoff rc $rc: $OUT"; exit 1; }
+finish_task 1; finish_task 2; finish_task 3
+ST=$(td tandem build status --root "$R" --json | jq -r .state)
+[ "$ST" = finished ] && ok "setup: every task is accepted and the run finishes" || nope "setup: run is $ST"
+printf '# Next\n\n**Goal:** g.\n\n### Task 1: Other\n\nother thing\n' > "$R/next.md"
+git -C "$R" add next.md && git -C "$R" commit -qm next
+OUT=$(cd "$R" && env PATH="$PATHX" REPO="$R" tandem-handoff "$R/next.md" --dry-run 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$(run_id)" = "$RUN_A" ] && [ ! -e "$R/.tandem-relay/active-run.$RUN_A.archived.json" ] \
+  && ok "a dry-run leaves the finished run in place" || nope "dry-run rc $rc: $OUT"
+has "and says it would archive it" "$OUT" "would archive finished run $RUN_A"
+OUT=$(cd "$R" && env PATH="$PATHX" REPO="$R" tandem-handoff "$R/next.md" 2>&1); rc=$?
+RUN_B=$(run_id)
+[ "$rc" -eq 0 ] && [[ "$RUN_B" =~ ^[0-9a-f]{32}$ ]] && [ "$RUN_B" != "$RUN_A" ] && ok "the next plan's handoff starts run $RUN_B" || nope "next handoff rc $rc: $OUT"
+has "and says it archived the finished run" "$OUT" "archived finished run $RUN_A"
+[ -f "$R/.tandem-relay/active-run.$RUN_A.archived.json" ] && ok "the finished run's marker was set aside" || nope "no archived marker for $RUN_A"
+[ "$(td tandem build status --root "$R" --json | jq -r .plan)" = "$R/next.md" ] && ok "the new run builds the next plan" || nope "status: $(td tandem build status --root "$R" --json | head -c 300)"
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

@@ -76,7 +76,22 @@ func cmdBuildStartDurable(args []string) int {
 		if *resumeOnly {
 			return cmdBuildTick([]string{"--root", f.root, "--state-home", f.home}, true)
 		}
-		return fail(fmt.Errorf("a run (%s) is already active in %s; `tandem build recover` continues it, `tandem build stop` ends it", run.RunID, relay))
+		finished, err := activeRunFinished(f, run.RunID)
+		if err != nil {
+			return fail(err)
+		}
+		if !finished {
+			return fail(fmt.Errorf("a run (%s) is already active in %s; `tandem build recover` continues it, `tandem build stop` ends it", run.RunID, relay))
+		}
+		// A finished run is archived in place of the new one. A dry run
+		// only says so.
+		if *dry {
+			fmt.Fprintf(os.Stderr, "tandem build: would archive finished run %s before starting\n", run.RunID)
+		} else if err := archiveFinishedRun(f, run.RunID); err != nil {
+			return fail(fmt.Errorf("finished run %s could not be archived, so no run was started: %w", run.RunID, err))
+		} else {
+			fmt.Fprintf(os.Stderr, "tandem build: archived finished run %s\n", run.RunID)
+		}
 	}
 	// Refused before anything is created. The file is never read, so a broken
 	// one gets the same answer. An active run returned above and ignores it.
