@@ -149,7 +149,12 @@ func liveHerdrDeps(spec transportSpec) herdrDeps {
 			return string(b), err
 		},
 		reset: func(name, root string) (string, string, string, error) {
-			return runReset(liveResetDeps, name, root, resetWait, false)
+			// The run knows the kind of each pane it resets (#130).
+			kind := map[string]string{spec.Builder: spec.Kind, spec.Reviewer: spec.ReviewerKind}[name]
+			if kind == "" {
+				return runReset(liveResetDeps, name, root, resetWait, false)
+			}
+			return runResetAs(liveResetDeps, name, root, kind, resetWait, false)
 		},
 		readPrompt: func(ctx context.Context, hash string) (string, error) {
 			if spec.Artifacts == nil {

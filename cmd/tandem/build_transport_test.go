@@ -283,9 +283,9 @@ func TestHerdrReceiptNamesTheNewConversationOrNone(t *testing.T) {
 	}
 	// A prompt that follows no reset keeps the conversation it was typed into.
 	p := newPane("idle")
-	rc, err := transportFor(p).Send(context.Background(), delivery("review_prompt", "builder"))
+	rc, err := transportFor(p).Send(context.Background(), delivery("builder_reminder", "builder"))
 	if err != nil || rc.ExternalID != "s1" {
-		t.Errorf("a review prompt: %+v %v", rc, err)
+		t.Errorf("a reminder: %+v %v", rc, err)
 	}
 	// A conversation that did not exist before the reset has no stale id to avoid.
 	q := newPane("idle")
@@ -559,10 +559,10 @@ func TestHerdrSendNeedsTheAgentToLeaveIdleBeforeItCountsAsDelivered(t *testing.T
 }
 
 func TestHerdrSendByKind(t *testing.T) {
-	// A review prompt goes to the same conversation: no reset.
+	// A reminder goes to the same conversation: no reset.
 	p := newPane("idle")
-	if _, err := transportFor(p).Send(context.Background(), delivery("review_prompt", "builder")); err != nil || p.resets != 0 || len(p.prompts) != 1 {
-		t.Errorf("review: err %v resets %d prompts %q", err, p.resets, p.prompts)
+	if _, err := transportFor(p).Send(context.Background(), delivery("builder_reminder", "builder")); err != nil || p.resets != 0 || len(p.prompts) != 1 {
+		t.Errorf("reminder: err %v resets %d prompts %q", err, p.resets, p.prompts)
 	}
 	// A notice goes to the named planner, without a reset and without waiting.
 	p = newPane("idle")

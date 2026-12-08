@@ -138,7 +138,7 @@ ensure_builder() {
 # ensure_reviewer: find or start the reviewer.
 # Review prompts go to this pane, so the builder can run a cheap model and the
 # reviewer a strong one. It gets the builder's launch rules with its own kind,
-# model and effort, and is never reset.
+# model and effort. The run resets it before each review (#130).
 ensure_reviewer() {
   REVIEWER_STARTED=0
   if [[ -n "$REVIEWER_KIND" ]]; then

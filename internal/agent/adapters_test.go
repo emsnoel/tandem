@@ -348,3 +348,36 @@ func TestCopilotAllowsAllPathsForUnattendedRolesOnly(t *testing.T) {
 		}
 	}
 }
+
+// A Codex reviewer picked a plugin's code-review skill by itself, and the skill
+// started sub-agents that each copied the reviewer's whole history: 35% of a
+// run's input tokens (#130). A reviewer pane starts with skill instructions
+// off and one thread per session, so a spawn fails with "agent thread limit
+// reached" (codex-cli 0.172.0). A builder and a planner keep both.
+func TestCodexReviewerStartsWithoutSkillsOrSubAgents(t *testing.T) {
+	flags := [][2]string{{"-c", "skills.include_instructions=false"}, {"-c", "features.multi_agent_v2.max_concurrent_threads_per_session=1"}}
+	has := func(args []string, f [2]string) bool {
+		for i := 0; i+1 < len(args); i++ {
+			if args[i] == f[0] && args[i+1] == f[1] {
+				return true
+			}
+		}
+		return false
+	}
+	for _, autonomy := range []Autonomy{Readonly, Ask, Auto, Full} {
+		l := resolve(t, Spec{Kind: "codex", Role: RoleReviewer, Autonomy: autonomy})
+		for _, f := range flags {
+			if !has(l.Args, f) {
+				t.Errorf("a reviewer at %s lacks %s %s: %v", autonomy, f[0], f[1], l.Args)
+			}
+		}
+	}
+	for _, role := range []Role{RoleBuilder, RolePlanner} {
+		l := resolve(t, Spec{Kind: "codex", Role: role, Autonomy: Auto})
+		for _, f := range flags {
+			if has(l.Args, f) {
+				t.Errorf("a %s gets %s: %v", role, f[1], l.Args)
+			}
+		}
+	}
+}
