@@ -173,14 +173,29 @@ has "and ends with the stopped line" "$(tail -n 1 "$TMP/bridge.stoptest.log")" "
 
 printf "\n== tandem-pair does not reuse a stopping bridge ==\n"
 rm -f "$MB/bridge.ready" "$MB/bridge.stop"
-OUT=$(pair_start)
-OLD_BRIDGE=$(cat "$MB/bridge.pid" 2>/dev/null)
+# A real bridge can exit between unpair's TERM and tandem-pair's check, and
+# then tandem-pair rightly takes the no-bridge path. This stand-in is still
+# stopping for certain: it ignores the first TERM, unpair's, and exits on the
+# second, the one tandem-pair sends.
+mkdir -p "$TMP/stand-in"
+cat > "$TMP/stand-in/tandem-bridge" <<'EOF'
+n=0
+trap 'n=$((n+1)); : > "$1.term$n"; (( n < 2 )) || exit 0' TERM
+: > "$1.ready"
+while :; do sleep 0.1; done
+EOF
+bash "$TMP/stand-in/tandem-bridge" "$TMP/stand-in/sig" --planner planner-3 &
+OLD_BRIDGE=$!
 STARTED="$STARTED $OLD_BRIDGE"
-kill -0 "$OLD_BRIDGE" 2>/dev/null && ok "a bridge starts before unpair stops it" || nope "setup bridge not running: $OUT"
+printf '%s\n' "$OLD_BRIDGE" > "$MB/bridge.pid"
+for _ in $(seq 1 50); do [ -e "$TMP/stand-in/sig.ready" ] && break; sleep 0.1; done
 # The #131 sequence: write bridge.stop and send TERM without waiting, then
-# run tandem-pair's start path immediately.
+# run tandem-pair's start path. Wait only until the stand-in has seen the
+# TERM, so tandem-pair's own TERM is not merged into it.
 : > "$MB/bridge.stop"
 kill "$OLD_BRIDGE" 2>/dev/null
+for _ in $(seq 1 50); do [ -e "$TMP/stand-in/sig.term1" ] && break; sleep 0.1; done
+kill -0 "$OLD_BRIDGE" 2>/dev/null && ok "the old bridge is still stopping after unpair's TERM" || nope "the stand-in bridge exited on the first TERM"
 OUT=$(pair_start); rc=$?
 NEW_BRIDGE=$(cat "$MB/bridge.pid" 2>/dev/null)
 STARTED="$STARTED $NEW_BRIDGE"
