@@ -222,8 +222,10 @@ they are in.
 - In Auto, agy reviews each command that would leave its sandbox, and the review can stop
   and ask. For the builder and reviewer, `auto` adds
   `--settings '{"permissions":{"allow":["command(tandem-ask)","command(tandem-handback)","command(tandem-verdict)"]}}'`,
-  so the review never holds tandem's own commands. Other commands can still ask. Use `full`
-  for a pane that must never ask.
+  so the review never holds tandem's own commands. agy's `--settings` replaces the
+  `permissions.allow` list of your own `~/.gemini/antigravity-cli/settings.json`, so tandem
+  adds your rules after its three. An MCP tool or command you allowed there stays allowed.
+  Other commands can still ask. Use `full` for a pane that must never ask.
 - Isolation is ignored, because agy has no flag for it.
 - Usage numbers and log-read review replies are unsupported for agy for now (#113). tandem
   reads neither from agy's conversation logs. A run with an agy builder or reviewer starts

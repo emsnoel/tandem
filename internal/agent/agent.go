@@ -129,7 +129,12 @@ type Spec struct {
 	// HerdrSocket is the Herdr socket a sandboxed agent may connect to, so
 	// tandem's commands work from its shell. Empty grants no socket. The
 	// caller looks it up, so Resolve stays pure.
-	HerdrSocket  string
+	HerdrSocket string
+	// AgyAllow is the allow list of the user's own agy settings. agy's
+	// --settings replaces that list, so a launch that pre-approves tandem's
+	// commands carries these rules too (#127). The caller reads them, so
+	// Resolve stays pure.
+	AgyAllow     []string
 	ExtraArgs    []string
 	AllowDegrade []string
 	AllowWiden   []string

@@ -114,3 +114,24 @@ func TestAgyExtraArgsLastAndSandboxFlag(t *testing.T) {
 		t.Errorf("args %q sandboxed %v", l.Args, l.Sandboxed)
 	}
 }
+
+// agy's --settings replaces the permissions.allow list of the user's own
+// settings.json, so tandem's pre-approval took away the user's own MCP rules
+// and an unattended builder stopped at "Allow calling this tool?" (#127).
+// Measured live on agy 1.5.26. The launch carries the user's rules too.
+func TestAgyAutoKeepsTheUsersOwnAllowRules(t *testing.T) {
+	user := []string{"mcp(codebase-memory-mcp/*)", "command(tandem-ask)", "command(adb)"}
+	l, err := agyAdapter{}.Resolve(Spec{Role: RoleBuilder, Autonomy: Auto, AgyAllow: user})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"permissions":{"allow":["command(tandem-ask)","command(tandem-handback)","command(tandem-verdict)","mcp(codebase-memory-mcp/*)","command(adb)"]}}`
+	if got := []string{"--mode", "auto", "--settings", want}; !reflect.DeepEqual(l.Args, got) {
+		t.Fatalf("args %q, want %q", l.Args, got)
+	}
+	// A planner gets no --settings at all, so the user's file applies as is.
+	l, _ = agyAdapter{}.Resolve(Spec{Role: RolePlanner, Autonomy: Auto, AgyAllow: user})
+	if !reflect.DeepEqual(l.Args, []string{"--mode", "auto"}) {
+		t.Fatalf("planner args %q", l.Args)
+	}
+}

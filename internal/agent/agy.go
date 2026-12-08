@@ -1,6 +1,10 @@
 package agent
 
-import "strings"
+import (
+	"bytes"
+	"encoding/json"
+	"strings"
+)
 
 func init() { Register(agyAdapter{}) }
 
@@ -52,7 +56,7 @@ func (a agyAdapter) Resolve(s Spec) (Launch, error) {
 		// tandem commands the prompts name are pre-approved. A planner keeps
 		// the question: it is somebody's own pane.
 		if s.Role.Unattended() {
-			l.Args = append(l.Args, "--settings", agyTandemAllow)
+			l.Args = append(l.Args, "--settings", agyAllowSettings(s.AgyAllow))
 		}
 	case Full:
 		l.Args = append(l.Args, "--dangerously-skip-permissions")
@@ -93,6 +97,28 @@ func (a agyAdapter) Resolve(s Spec) (Launch, error) {
 // "always allow" choices in this shape, and command(X) matches every command
 // that starts with X.
 const agyTandemAllow = `{"permissions":{"allow":["command(tandem-ask)","command(tandem-handback)","command(tandem-verdict)"]}}`
+
+var agyTandemRules = []string{"command(tandem-ask)", "command(tandem-handback)", "command(tandem-verdict)"}
+
+// agyAllowSettings is agyTandemAllow with the user's own rules after
+// tandem's. agy's --settings replaces the permissions.allow list of the
+// user's settings.json, so without them an MCP tool the user allowed stops
+// an unattended agy at "Allow calling this tool?" (#127, agy 1.5.26).
+func agyAllowSettings(user []string) string {
+	rules := append([]string(nil), agyTandemRules...)
+	for _, r := range user {
+		if !containsArg(rules, r) {
+			rules = append(rules, r)
+		}
+	}
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(map[string]map[string][]string{"permissions": {"allow": rules}}); err != nil {
+		return agyTandemAllow
+	}
+	return strings.TrimSpace(b.String())
+}
 
 func agyModelSuffix(model string) string {
 	for _, suffix := range []string{"xhigh", "medium", "high", "low"} {

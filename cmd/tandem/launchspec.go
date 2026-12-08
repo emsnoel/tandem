@@ -70,6 +70,9 @@ func cmdLaunchSpec(args []string) int {
 	}
 
 	spec := r.Spec(cwd)
+	if r.Kind.Value == "agy" {
+		spec.AgyAllow = readAgyAllow(paths.AgyHome())
+	}
 	// A sandboxed agent's commands reach Herdr only through the socket the
 	// launch names. Without one, its tandem commands fall back to the mailbox.
 	if a.Sandboxed(spec) {
