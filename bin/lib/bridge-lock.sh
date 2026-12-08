@@ -10,7 +10,10 @@
 #   - each pass checks the file again. Two bridges that start at the same moment
 #     can both take over a stale file, and the one that no longer owns it stops;
 #   - it removes the file when it ends by itself. A killed bridge leaves it, and
-#     the next bridge takes it over.
+#     the next bridge takes it over;
+#   - each pass stops before touching the mailbox when MAILBOX is gone (without
+#     recreating it or writing to bridge.log) or when MAILBOX/bridge.stop
+#     exists (logging the stop request first).
 # tandem-pair reads the same file to reuse a running bridge, or to restart one
 # that delivers to the planner under an older name.
 
@@ -36,10 +39,19 @@ bridge_planner() {
 # Its foreground `tandem agent watch` can hold off the exit for the whole
 # backstop, so the bridge's child processes are stopped too.
 stop_bridge_wait() {
-  local pid="$1" kid _
-  kill "$pid" 2>/dev/null || return 0
+  local pid="$1" kid _ err
+  if ! err=$(kill "$pid" 2>&1); then
+    # kill fails both when the pid is already gone (ESRCH) and when signalling
+    # is refused (EPERM). Treat it as exited only when the process is gone.
+    kill -0 "$pid" 2>/dev/null && return 1
+    ps -p "$pid" >/dev/null 2>&1 && return 1
+    case "$err" in
+      *[Pp]ermitted*|*[Pp]ermission*) return 1 ;;
+    esac
+    return 0
+  fi
   for kid in $(ps -A -o pid= -o ppid= | awk -v p="$pid" '$2 == p { print $1 }'); do
-    kill "$kid" 2>/dev/null
+    kill "$kid" 2>/dev/null || true
   done
   for _ in $(seq 1 50); do
     kill -0 "$pid" 2>/dev/null || return 0
@@ -69,9 +81,15 @@ claim_mailbox() {
   exit 1
 }
 
-# keep_mailbox: at the top of each pass. A missing or stale pid file is taken
-# back; a live bridge named there ends this one.
+# keep_mailbox: at the top of each pass. Exits 0 if the mailbox is gone or
+# bridge.stop asks to stop; otherwise takes back a missing or stale pid file,
+# or stops if a live bridge owns it.
 keep_mailbox() {
+  [[ -d "$MAILBOX" ]] || exit 0
+  if [[ -f "$MAILBOX/bridge.stop" ]]; then
+    log "stop requested by tandem-unpair"
+    exit 0
+  fi
   local file="$MAILBOX/bridge.pid" pid
   pid=$(cat "$file" 2>/dev/null || true)
   [[ "$pid" == "$$" ]] && return 0

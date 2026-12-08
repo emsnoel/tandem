@@ -132,6 +132,25 @@ start_bridge() {
     # from before a rename, so it is restarted for the new one.
     BRIDGE_PID_FILE="$MAILBOX/bridge.pid"
     _bpid=$(cat "$BRIDGE_PID_FILE" 2>/dev/null || true)
+    if [[ -f "$MAILBOX/bridge.stop" ]]; then
+      if bridge_alive "$_bpid"; then
+        if ! stop_bridge_wait "$_bpid"; then
+          for _ in $(seq 1 350); do
+            bridge_alive "$_bpid" || break
+            sleep 0.1
+          done
+        fi
+        if bridge_alive "$_bpid"; then
+          die "the relay bridge (pid $_bpid) is still stopping; run tandem-pair again once it has exited."
+        fi
+        # Remove bridge.stop only after the old bridge has exited so it still
+        # sees the stop request if signalling was refused or delayed.
+        rm -f "$MAILBOX/bridge.stop"
+        info "the relay bridge (pid $_bpid) was stopping, so a new one is started."
+      else
+        rm -f "$MAILBOX/bridge.stop"
+      fi
+    fi
     if bridge_alive "$_bpid" && _bowner=$(bridge_planner "$_bpid") && [[ "$_bowner" != "$PLANNER_NAME" ]]; then
       info "the relay bridge (pid $_bpid) delivers to '$_bowner', so it is restarted for '$PLANNER_NAME'."
       stop_bridge_wait "$_bpid" \
@@ -140,7 +159,7 @@ start_bridge() {
     if bridge_alive "$_bpid"; then
       info "relay bridge already running (pid $_bpid)."
     else
-      rm -f "$MAILBOX/bridge.ready"
+      rm -f "$MAILBOX/bridge.ready" "$MAILBOX/bridge.stop"
       # set -m starts the bridge in a process group of its own. Without it, the
       # bridge shares the group of the shell that ran tandem-pair, often an
       # agent's tool shell, and a signal to that group as the agent exits kills

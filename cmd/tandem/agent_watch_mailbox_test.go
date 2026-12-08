@@ -118,3 +118,25 @@ func TestOpenMailboxFailsWithoutTheRunsQueue(t *testing.T) {
 		t.Fatal("armed a run whose queue folder does not exist")
 	}
 }
+
+func TestOpenMailboxWakesWhenTheRelayIsRemoved(t *testing.T) {
+	relay := relayFixture(t)
+	mw, ready, err := openMailbox(relay, "", "")
+	if err != nil || ready != "" {
+		t.Fatalf("ready %q err %v", ready, err)
+	}
+	defer mw.Close()
+	if err := os.RemoveAll(relay); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case wk := <-mw.Wakes():
+		if wk.Kind != "removed" {
+			t.Fatalf("wake %+v, want removed", wk)
+		}
+	case err := <-mw.Errors():
+		t.Fatalf("watch error: %v", err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("no wake within 2 s after removing the relay")
+	}
+}

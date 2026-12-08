@@ -28,6 +28,8 @@ done
 . "${_self%/*}/lib/pair-identity.sh"
 # shellcheck source=lib/pane-activity.sh
 . "${_self%/*}/lib/pane-activity.sh"
+# shellcheck source=lib/bridge-lock.sh
+. "${_self%/*}/lib/bridge-lock.sh"
 
 DRY_RUN=0
 FORCE=0

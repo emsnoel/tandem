@@ -173,3 +173,23 @@ func TestAnAttributeChangeDoesNotWakeIt(t *testing.T) {
 	}
 	quiet(t, w, "a chmod of the named file")
 }
+
+// Removing a watched mailbox folder must wake the watch at once rather than
+// waiting out the caller's backstop.
+func TestRemovingAWatchedFolderWakesIt(t *testing.T) {
+	relay := t.TempDir()
+	q := mkdir(t, relay, "q")
+	w := open(t)
+	if err := w.AddQueue(q); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.AddFile(filepath.Join(relay, "active-run.json"), "run"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(relay); err != nil {
+		t.Fatal(err)
+	}
+	if wk := wake(t, w); wk.Kind != "removed" {
+		t.Fatalf("wake %+v, want removed", wk)
+	}
+}

@@ -196,10 +196,13 @@ close_panes() {
 # stop_bridge: stop the relay bridge once both panes are closed.
 stop_bridge() {
   if [[ -n "$BRIDGE_PID" ]]; then
-    if kill "$BRIDGE_PID" 2>/dev/null; then
+    # Write bridge.stop first so the bridge exits on its next pass even if
+    # signalling is refused or --keep-relay leaves the mailbox on disk.
+    [[ -d "$MAILBOX" ]] && : > "$MAILBOX/bridge.stop"
+    if stop_bridge_wait "$BRIDGE_PID"; then
       info "stopped the relay bridge (pid $BRIDGE_PID)."
     else
-      info "WARNING could not stop the relay bridge (pid $BRIDGE_PID); stop it by hand."
+      info "asked the relay bridge (pid $BRIDGE_PID) to stop; it stops within 30 seconds."
     fi
   fi
 }

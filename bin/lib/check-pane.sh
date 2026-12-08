@@ -194,8 +194,13 @@ check_watch_loop() {
 
 # start_check_watch: run check_watch_loop for this bridge and record its pid.
 start_check_watch() {
+  local pid
   check_watch_loop $$ &
-  printf '%s\n' "$!" > "$MAILBOX/check-watch.pid" 2>/dev/null || true
+  pid=$!
+  # Disown so stop_check_watch's kill does not print "Terminated: 15" after
+  # the EXIT trap's "stopped" log line.
+  disown "$pid" 2>/dev/null || true
+  printf '%s\n' "$pid" > "$MAILBOX/check-watch.pid" 2>/dev/null || true
 }
 
 # stop_check_watch: stop the watcher start_check_watch recorded.
