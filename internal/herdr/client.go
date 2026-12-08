@@ -154,6 +154,37 @@ func List() ([]Agent, error) {
 	return decodeList(b)
 }
 
+// PaneLabels maps each pane to its label, from one `herdr pane list`.
+func PaneLabels() (map[string]string, error) {
+	b, err := Raw("pane", "list")
+	if err != nil {
+		return nil, err
+	}
+	return decodePaneLabels(b)
+}
+
+func decodePaneLabels(b []byte) (map[string]string, error) {
+	var env struct {
+		Result *struct {
+			Panes []struct {
+				PaneID string `json:"pane_id"`
+				Label  string `json:"label"`
+			} `json:"panes"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(b, &env); err != nil {
+		return nil, fmt.Errorf("herdr pane list: %w", err)
+	}
+	if env.Result == nil {
+		return nil, errors.New("herdr pane list: response has no result field")
+	}
+	out := make(map[string]string, len(env.Result.Panes))
+	for _, p := range env.Result.Panes {
+		out[p.PaneID] = p.Label
+	}
+	return out, nil
+}
+
 // ListWithin is List that gives up after d, with an *Error whose Code is
 // "timeout" (IsTimeout).
 func ListWithin(d time.Duration) ([]Agent, error) {

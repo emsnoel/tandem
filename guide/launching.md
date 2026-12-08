@@ -193,7 +193,9 @@ agents their names back.
 
 When one unnamed agent is already running in the planner's tab, `tandem-pair` adopts it
 instead of starting another. It never adopts agents in other tabs, and with `--builder KIND`
-it adopts only an agent of that kind.
+it adopts only an agent of that kind. It skips an unnamed pane whose label tandem set for a
+reviewer or a planner. A Herdr restart can drop the agents' names and keep those labels, and
+the old reviewer is not a builder. A pane labeled as the builder is still adopted.
 
 An adopted agent keeps the settings it was started with. tandem reports the model, effort
 and autonomy from `.tandem.json` as not enforced, and doesn't apply them after the fact.
