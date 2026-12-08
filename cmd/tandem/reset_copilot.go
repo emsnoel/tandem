@@ -89,8 +89,9 @@ type processInfo struct {
 	Shell      *int `json:"shell_pid"`
 	Foreground *int `json:"foreground_process_group_id"`
 	Processes  []struct {
-		Name string `json:"name"`
-		Pid  int    `json:"pid"`
+		Name string   `json:"name"`
+		Pid  int      `json:"pid"`
+		Argv []string `json:"argv"`
 	} `json:"foreground_processes"`
 }
 

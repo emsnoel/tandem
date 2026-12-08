@@ -35,6 +35,7 @@ chmod +x "$TMP/bin/jq"
 . "$ROOT_DIR/tests/lib/fake-socket.sh"
 FAKE="$TMP/fake"
 fake_herdr_install "$TMP/bin" "$FAKE"
+printf 'codex\n' > "$FAKE/kind.reviewer"  # reviewer.json below names codex
 FAKE="$FAKE" PATH="$TMP/bin:$PATH" fake_socket_start "$TMP" || exit 1
 
 REPO="$TMP/repo"; MB="$REPO/.tandem-relay"

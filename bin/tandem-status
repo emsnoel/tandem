@@ -16,6 +16,8 @@ done
 . "${_self%/*}/lib/reviewer.sh"
 # shellcheck source=lib/pair-identity.sh
 . "${_self%/*}/lib/pair-identity.sh"
+# shellcheck source=lib/status-mailbox.sh
+. "${_self%/*}/lib/status-mailbox.sh"
 
 PLAN_ARG=""
 usage() {
@@ -62,6 +64,15 @@ read_field() {
   IFS= read -r -d '' __v || true
   while [[ "$__v" == *$'\n' ]]; do __v="${__v%$'\n'}"; done
   printf -v "$1" '%s' "$__v"
+}
+
+# warn_drift NAME ROLE RELAY: warn when the agent named NAME is gone, or runs
+# another kind or model than its record. Prints nothing when it matches.
+warn_drift() {
+  local out rc=0
+  out=$(tandem agent check "$1" --role "$2" --relay "$3" 2>/dev/null) || rc=$?
+  (( rc == 36 )) || return 0
+  info "         WARNING ${out#*$'\t'}"
 }
 
 # --- builder identity and live pane status ---
@@ -127,6 +138,8 @@ if (( PAIRED )); then
   if [[ "$_idPhys" != "$_mbPhys" ]]; then
     info "         paired from a subdirectory, so its identity is in $ID_MAILBOX"
   fi
+  # A herdr restart can start the builder again without its model (#128).
+  [[ -z "$BJ_KIND" ]] || warn_drift "$BUILDER_NAME" builder "$ID_MAILBOX"
 else
   info "builder  not paired. Run tandem-pair to start one."
   MAILBOX=$(tandem paths relay --root "$ROOT" 2>/dev/null || true)
@@ -141,7 +154,16 @@ case $rc in
   0)
     IFS=$'\t' read -r _rkind _rname _rmeasured _rmodel <<<"$_rrec"
     [[ "$_rmeasured" == true && -n "$_rmodel" ]] || _rmodel="not recorded"
-    info "reviewer $_rname  kind: $_rkind  model: $_rmodel" ;;
+    # A Codex whose resume failed leaves the pane at a shell, and a herdr
+    # restart can drop the name (#132). The check says which, and the line
+    # shows a pane only when an agent has the name.
+    _rpane=""
+    if _rsnap=$(tandem agent snapshot "$_rname" 2>/dev/null); then
+      IFS=$'\t' read -r _rp _ _rs <<<"$_rsnap"
+      _rpane="pane $_rp  status: $_rs  "
+    fi
+    info "reviewer $_rname  ${_rpane}kind: $_rkind  model: $_rmodel"
+    warn_drift "$_rname" reviewer "$_rmb" ;;
   28) info "reviewer none recorded. Review and build refuse until tandem-pair starts one." ;;
   *)  info "reviewer record cannot be read. Review and build refuse until tandem-pair records one." ;;
 esac
@@ -226,74 +248,6 @@ else
   fi
 fi
 
-# --- mailbox activity ----------------------------------------------------------
-# kind_counts KIND...: "1 verdict(s), 2 question(s)" in a fixed order.
-kind_counts() {
-  local k n out=""
-  for k in handback verdict notice question; do
-    n=$(printf '%s\n' "$@" | grep -cx "$k" || true)
-    (( n > 0 )) && out+="${out:+, }$n $k(s)"
-  done
-  printf '%s\n' "$out"
-}
-_waiting=0
-if [[ -n "$MAILBOX" && -d "$MAILBOX" ]]; then
-  shopt -s nullglob
-  _q=( "$MAILBOX"/q/*.json )
-  _r=( "$MAILBOX"/reports/*.md )
-  _p=( "$MAILBOX"/pending/* )
-  shopt -u nullglob
-  # A queued file names its kind; one with none is a question, as the bridge reads it.
-  _qk=()
-  for _f in ${_q[@]+"${_q[@]}"}; do
-    _k=$(tandem relay read --file "$_f" 2>/dev/null | tr '\0' '\n' | sed -n '2p' || true)
-    _qk+=( "${_k:-question}" )
-  done
-  _pk=()
-  for _f in ${_p[@]+"${_p[@]}"}; do
-    _k=$(head -1 "$_f" 2>/dev/null || true)
-    _pk+=( "${_k:-question}" )
-  done
-  _line="${#_r[@]} handback report(s)"
-  if (( ${#_qk[@]} > 0 )); then
-    _line+=", queued for the planner: $(kind_counts "${_qk[@]}")"
-  else
-    _line+=", nothing queued for the planner"
-  fi
-  info "mailbox  $_line"
-  if (( ${#_pk[@]} > 0 )); then
-    info "mailbox  typed into the planner, which has not started on it yet: $(kind_counts "${_pk[@]}")"
-  fi
-  _waiting=$(( ${#_qk[@]} + ${#_pk[@]} ))
-else
-  info "mailbox  none. Nobody has paired here yet, or the pair was closed."
-fi
-
-# --- relay bridge liveness ---
-# The OS reuses pids, so confirm the pid is a tandem-bridge.
-bridge_is_ours() {
-  local pid="$1" cmd
-  [[ -n "$pid" ]] || return 1
-  cmd=$(ps -p "$pid" -o command= 2>/dev/null || true)
-  [[ "$cmd" == *tandem-bridge* ]]
-}
-
-# _bridge_down [NOTE]: report a bridge that is not running, and what that holds up.
-_bridge_down() {
-  if (( _waiting > 0 )); then
-    info "bridge   not running, so the $_waiting message(s) above wait until it runs again. tandem-pair restarts it and is safe to re-run.${1:+ $1}"
-  else
-    info "bridge   not running.${1:+ $1}"
-  fi
-}
-
-if [[ -n "$MAILBOX" && -f "$MAILBOX/bridge.pid" ]]; then
-  _bpid=$(cat "$MAILBOX/bridge.pid" 2>/dev/null || true)
-  if [[ "$_bpid" =~ ^[0-9]+$ ]] && kill -0 "$_bpid" 2>/dev/null && bridge_is_ours "$_bpid"; then
-    info "bridge   running (pid $_bpid)"
-  else
-    _bridge_down "Its pid file is left from an earlier run."
-  fi
-else
-  _bridge_down
-fi
+# --- mailbox activity and relay bridge liveness (lib/status-mailbox.sh) ---
+report_mailbox
+report_bridge

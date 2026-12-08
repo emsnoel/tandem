@@ -23,6 +23,7 @@ ln -s "$(command -v jq)" "$TMP/bin/jq"
 . "$ROOT_DIR/tests/lib/fake-socket.sh"
 FAKE="$TMP/fake"
 fake_herdr_install "$TMP/bin" "$FAKE"
+printf 'codex\n' > "$FAKE/kind.reviewer"  # this run's reviewer is codex
 FAKE="$FAKE" PATH="$TMP/bin:$PATH" fake_socket_start "$TMP" || exit 1
 # The reviewer keeps one conversation, so its prompts go to its own log.
 printf 'rev-1\n' > "$FAKE/session.reviewer"

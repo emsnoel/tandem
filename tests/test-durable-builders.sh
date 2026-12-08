@@ -48,7 +48,7 @@ printf '== TestDurableBuilderConformance ==\n'
 for K in $KINDS; do
   printf '\n-- %s, durable --\n' "$K"
   R="$TMP/d-$K"; mkrepo "$R" "$K"; R=$(cd "$R" && pwd -P)
-  reset_fake; [ "$K" = copilot ] && printf 'copilot\n' > "$FAKE/kind"
+  reset_fake; printf '%s\n' "$K" > "$FAKE/kind"  # herdr sees the kind the record names
   td() { env PATH="$TMP/bin:/usr/bin:/bin" FAKE="$FAKE" REPO="$R" CODEX_HOME="$CODEX_HOME" COPILOT_HOME="$COPILOT_HOME" TANDEM_BUILD_ENGINE=durable TANDEM_STATE_HOME="$TMP/state-d-$K" tandem "$@"; }
 
   # Launch: the kind is accepted with its flags.

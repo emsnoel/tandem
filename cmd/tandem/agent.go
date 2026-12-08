@@ -104,7 +104,7 @@ func passthrough(args ...string) int {
 
 func cmdAgent(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: tandem agent <snapshot|status|session|reset|explain-reset|prompt|read|wait|alive|watch|self|start|launch-spec|prelaunch|kinds|instruction-files|planner|adoptable|kind|supported|count> ...")
+		fmt.Fprintln(os.Stderr, "usage: tandem agent <snapshot|status|session|reset|explain-reset|prompt|read|wait|alive|watch|self|start|launch-spec|prelaunch|kinds|instruction-files|planner|adoptable|check|kind|supported|count> ...")
 		return exitcode.Usage
 	}
 	sub, rest := args[0], args[1:]
@@ -125,6 +125,8 @@ func cmdAgent(args []string) int {
 		return cmdAgentPlanner(rest)
 	case "adoptable":
 		return cmdAgentAdoptable(rest)
+	case "check":
+		return cmdAgentCheck(rest)
 	case "supported":
 		return cmdAgentSupported(rest)
 	case "kind":

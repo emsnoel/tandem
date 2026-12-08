@@ -43,11 +43,18 @@ case "$1 $2" in
   "agent snapshot")
     [ "$SNAP_MODE" = unreachable ] && exit 3
     [ "$SNAP_MODE" = not-found ] && exit 10
+    # A reviewer the check calls gone has no agent under its name either.
+    [ "$3" = reviewer ] && case "${CHECK_REVIEWER:-}" in gone*) exit 10 ;; esac
     printf '%%1\t%s\tidle\n' "${SNAP_CWD:-$REPO}"; exit 0 ;;
   # state, pause_code, then the rest, from RUN_STATE and RUN_CODE.
   "build status")
     [ -n "${RUN_STATE:-}" ] || exit 1
     printf '%s\0%s\0' "$RUN_STATE" "${RUN_CODE:-}"; exit 0 ;;
+  # CHECK_<ROLE> is the code and reason tandem agent check prints for a role.
+  "agent check")
+    case " $* " in *" --role builder "*) v="${CHECK_BUILDER:-}" ;; *) v="${CHECK_REVIEWER:-}" ;; esac
+    [ -n "$v" ] || exit 0
+    printf '%s\n' "$v"; exit 36 ;;
   "gate latest-plan")
     [ -n "${LATEST_PLAN:-}" ] && printf '%s\n' "$LATEST_PLAN"; exit 0 ;;
   "gate review")
@@ -92,7 +99,7 @@ write_builder "$REPO/.tandem-relay"
 
 # Run from $REPO: the not-paired branch uses the git toplevel of the cwd.
 run() { OUT=$(cd "${RUN_DIR:-$REPO}" && PATH="$TMP/bin:$PATH" HERDR_ENV=1 REPO="$REPO" TANDEM_BUILD_ENGINE= \
-                LATEST_PLAN="${LATEST_PLAN:-}" RUN_STATE="${RUN_STATE:-}" RUN_CODE="${RUN_CODE:-}" SNAP_MODE="${SNAP_MODE:-ok}" GATE_MODE="${GATE_MODE:-clean}" SNAP_CWD="${SNAP_CWD:-}" INVALID_MANIFEST="${INVALID_MANIFEST:-}" \
+                LATEST_PLAN="${LATEST_PLAN:-}" RUN_STATE="${RUN_STATE:-}" RUN_CODE="${RUN_CODE:-}" CHECK_BUILDER="${CHECK_BUILDER:-}" CHECK_REVIEWER="${CHECK_REVIEWER:-}" SNAP_MODE="${SNAP_MODE:-ok}" GATE_MODE="${GATE_MODE:-clean}" SNAP_CWD="${SNAP_CWD:-}" INVALID_MANIFEST="${INVALID_MANIFEST:-}" \
                 "$STATUS" "$@" 2>&1); RC=$?; }
 
 # --- a linked worktree names its own pair ------------------------------------
@@ -145,6 +152,16 @@ SNAP_MODE=ok GATE_MODE=clean run
 chk  "with a record it names the reviewer"  "reviewer reviewer"
 chk  "and its kind"                         "kind: codex"
 chk  "and its model"                        "model: gpt-6-astra"
+chk  "and its pane and status"              "reviewer reviewer  pane %1  status: idle  kind: codex"
+
+# --- an agent that drifted from its record (#128, #132) ---
+CHECK_BUILDER=$'model\tbuilder in pane %1 was started without --model m. Close that pane and run tandem-pair.' SNAP_MODE=ok GATE_MODE=clean run
+chk "it warns that the builder lost its model" "WARNING builder in pane %1 was started without --model m. Close that pane and run tandem-pair."
+CHECK_REVIEWER=$'gone\tno agent is named reviewer. Run tandem-pair to start it again.' SNAP_MODE=ok GATE_MODE=clean run
+chk "it warns that the reviewer is gone" "WARNING no agent is named reviewer. Run tandem-pair to start it again."
+nchk "and shows no pane for it" "reviewer reviewer  pane"
+SNAP_MODE=ok GATE_MODE=clean run
+nchk "a pair that matches its records gets no warning" "WARNING"
 nchk "and no longer says none is recorded"  "none recorded"
 write_reviewer "$REPO/.tandem-relay" claude
 SNAP_MODE=ok GATE_MODE=clean run

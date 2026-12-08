@@ -19,6 +19,7 @@ import (
 	"github.com/emsnoel/tandem/internal/artifact"
 	"github.com/emsnoel/tandem/internal/controller"
 	"github.com/emsnoel/tandem/internal/herdr"
+	"github.com/emsnoel/tandem/internal/paths"
 	"github.com/emsnoel/tandem/internal/runner"
 )
 
@@ -96,8 +97,12 @@ type herdrDeps struct {
 	// id when the reset proved one, and what the pane showed when it did not.
 	reset      func(name, root string) (tok, session, why string, err error)
 	readPrompt func(ctx context.Context, hash string) (string, error)
-	sleep      func(time.Duration)
-	now        func() time.Time
+	// drift says how the agent named name differs from the pair's record, a
+	// code and what to do, or "" when it matches or cannot be told
+	// (agent_drift.go).
+	drift func(name string) (code, why string)
+	sleep func(time.Duration)
+	now   func() time.Time
 }
 
 type herdrTransport struct {
@@ -163,10 +168,32 @@ func liveHerdrDeps(spec transportSpec) herdrDeps {
 			b, err := spec.Artifacts.ReadAll(ctx, hash, maxPromptBytes+1)
 			return string(b), err
 		},
+		drift: func(name string) (string, string) {
+			var role, kind string
+			switch name {
+			case spec.Builder:
+				role, kind = "builder", spec.Kind
+			case spec.Reviewer:
+				role, kind = "reviewer", spec.ReviewerKind
+			default:
+				return "", ""
+			}
+			// A herdr that cannot be reached tells nothing; the delivery meets
+			// any real failure itself.
+			code, why, err := liveDrift(name, paths.Relay(spec.Root), role, kind)
+			if err != nil {
+				return "", ""
+			}
+			return code, why
+		},
 		sleep: time.Sleep,
 		now:   time.Now,
 	}
 }
+
+// driftChecked is the effects whose prompt would run on the agent's model:
+// a task and a review. Checked before each is typed (#128).
+var driftChecked = map[string]bool{"builder_dispatch": true, "review_prompt": true, "feature_review_prompt": true}
 
 // defaultDurableTransport is the transport `tandem build` ships with. A kind
 // with no adapter is refused here, before a run exists, not at the first send.
@@ -200,6 +227,11 @@ func (t *herdrTransport) Send(ctx context.Context, d runner.Delivery) (runner.Re
 	name := d.SessionID
 	if name == "" {
 		return runner.Receipt{}, runner.NotSent(errors.New("the effect names no agent to send to"))
+	}
+	if driftChecked[d.Kind] && t.d.drift != nil {
+		if code, why := t.d.drift(name); code != "" {
+			return runner.Receipt{}, runner.NotSent(errors.New(why))
+		}
 	}
 	text, err := t.d.readPrompt(ctx, d.PromptHash)
 	if err != nil {
