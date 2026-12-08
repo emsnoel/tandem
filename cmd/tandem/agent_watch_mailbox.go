@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 
 	"github.com/emsnoel/tandem/internal/controller"
@@ -55,6 +56,9 @@ func openMailbox(relay, run, stateRoot string) (*mailwatch.Watch, string, error)
 	}
 	if p, ok := mw.Waiting(); ok {
 		return mw, "queued\t" + p, nil
+	}
+	if _, err := os.Stat(relay); err != nil {
+		return mw, "removed\t" + relay, nil
 	}
 	return mw, "", nil
 }

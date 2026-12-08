@@ -15,13 +15,15 @@ import (
 )
 
 // Wake says why the watch woke: Kind is "queued" for a message file in a
-// queue, or the kind given to AddFile.
+// queue, "removed" when a watched folder goes away, or the kind given to
+// AddFile.
 type Wake struct{ Kind, Path string }
 
 // Watch is one fsnotify watcher and the rules for what wakes it.
 type Watch struct {
 	fw     *fsnotify.Watcher
 	mu     sync.Mutex
+	dirs   map[string]bool
 	queues map[string]bool
 	files  map[string]string
 	wakes  chan Wake
@@ -35,7 +37,7 @@ func New() (*Watch, error) {
 	if err != nil {
 		return nil, err
 	}
-	w := &Watch{fw: fw, queues: map[string]bool{}, files: map[string]string{},
+	w := &Watch{fw: fw, dirs: map[string]bool{}, queues: map[string]bool{}, files: map[string]string{},
 		wakes: make(chan Wake, 1), errs: make(chan error, 1)}
 	go w.loop()
 	return w, nil
@@ -48,6 +50,7 @@ func New() (*Watch, error) {
 func (w *Watch) AddQueue(dir string) error {
 	dir = filepath.Clean(dir)
 	w.mu.Lock()
+	w.dirs[dir] = true
 	w.queues[dir] = true
 	w.mu.Unlock()
 	return w.fw.Add(dir)
@@ -57,10 +60,12 @@ func (w *Watch) AddQueue(dir string) error {
 // so the file need not exist yet.
 func (w *Watch) AddFile(path, kind string) error {
 	path = filepath.Clean(path)
+	dir := filepath.Dir(path)
 	w.mu.Lock()
+	w.dirs[dir] = true
 	w.files[path] = kind
 	w.mu.Unlock()
-	return w.fw.Add(filepath.Dir(path))
+	return w.fw.Add(dir)
 }
 
 // Waiting returns the first message file already in a queue. Called after
@@ -145,6 +150,9 @@ func (w *Watch) classify(ev fsnotify.Event) (Wake, bool) {
 	defer w.mu.Unlock()
 	if kind, ok := w.files[name]; ok {
 		return Wake{Kind: kind, Path: name}, true
+	}
+	if w.dirs[name] && ev.Op&(fsnotify.Remove|fsnotify.Rename) != 0 {
+		return Wake{Kind: "removed", Path: name}, true
 	}
 	if w.queues[filepath.Dir(name)] && ev.Has(fsnotify.Create) && isMessage(filepath.Base(name)) {
 		return Wake{Kind: "queued", Path: name}, true

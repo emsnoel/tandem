@@ -19,7 +19,8 @@ chk()  { case "$OUT" in *"$2"*) ok "$1" ;; *) nope "$1 (missing: $2)" ;; esac; }
 
 command -v jq >/dev/null || { echo "need jq" >&2; exit 2; }
 
-TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+BPIDS=""
+TMP=$(mktemp -d); trap 'kill ${BPIDS:-} 2>/dev/null; rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/bin"
 # A stub jq that fails: tandem-unpair asks tandem, so any jq call is a bug.
 printf '#!/bin/sh\necho "jq was called: $*" >&2\nexit 99\n' > "$TMP/bin/jq"
@@ -231,6 +232,42 @@ run "$REPO/sub" --dry-run
 CHECK_SILENT=""
 [ "$RC" -eq 0 ] && ok "an empty check-command answer does not abort the run" \
   || nope "an empty check-command answer aborted unpair (rc $RC): $OUT"
+
+# --- stopping the relay bridge (stopped, and kill refused) ---
+# shellcheck disable=SC2016 # the stub expands its own argument
+printf '#!/usr/bin/env bash\nsleep "$1"\n' > "$TMP/bin/tandem-bridge"
+chmod +x "$TMP/bin/tandem-bridge"
+
+fixture "$REPO"
+"$TMP/bin/tandem-bridge" 30 & BPID=$!; BPIDS="$BPIDS $BPID"
+printf '%s\n' "$BPID" > "$REPO/.tandem-relay/bridge.pid"
+run "$REPO/sub" --keep-relay
+chk "live bridge reports stopped" "stopped the relay bridge (pid $BPID)."
+! kill -0 "$BPID" 2>/dev/null && ok "and the bridge process exited" || nope "bridge $BPID still alive"
+[ -f "$REPO/.tandem-relay/bridge.stop" ] && ok "--keep-relay leaves bridge.stop in place" || nope "bridge.stop missing"
+
+fixture "$REPO"
+"$TMP/bin/tandem-bridge" 30 & BPID=$!; BPIDS="$BPIDS $BPID"
+printf '%s\n' "$BPID" > "$REPO/.tandem-relay/bridge.pid"
+OUT=$(
+  export REFUSE_KILL_PID="$BPID"
+  kill() {
+    if [[ "$1" == "$REFUSE_KILL_PID" ]]; then
+      printf 'kill: %s: Operation not permitted\n' "$1" >&2
+      return 1
+    fi
+    builtin kill "$@"
+  }
+  export -f kill
+  cd "$REPO" && PATH="$TMP/bin:$PATH" HERDR_ENV=1 BCWD="$REPO/sub" \
+    DEAD="" PANE_LOG="$TMP/panes.log" FAKE_REVIEWER_STATUS="" \
+    "$UNPAIR" --keep-relay 2>&1
+); RC=$?
+[ "$RC" -eq 0 ] && ok "unpair succeeds when kill is refused" || nope "unpair rc $RC: $OUT"
+chk "reports asked the relay bridge to stop" "asked the relay bridge (pid $BPID) to stop; it stops within 30 seconds."
+case "$OUT" in *"stop it by hand"*) nope "still printed stop-by-hand warning: $OUT" ;; *) ok "does not print stop-by-hand warning" ;; esac
+[ -f "$REPO/.tandem-relay/bridge.stop" ] && ok "writes bridge.stop when kill is refused" || nope "bridge.stop was not written"
+kill "$BPID" 2>/dev/null; wait "$BPID" 2>/dev/null
 
 printf '\nunpair-mailbox: passed %d, failed %d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

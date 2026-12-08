@@ -47,8 +47,12 @@ bridge() {
 # tandem commands before it is ready, and on a busy macOS CI runner the first
 # runs of a freshly built binary have taken longer than 5 s.
 ready() { local i; for i in $(seq 1 300); do [ -f "$MB/bridge.ready" ] && return 0; sleep 0.1; done; return 1; }
-# exits_within PID: the process ends within 5 s.
-exits_within() { local i; for i in $(seq 1 50); do kill -0 "$1" 2>/dev/null || return 0; sleep 0.1; done; return 1; }
+# exits_within PID [SECONDS]: the process ends within SECONDS (default 5).
+exits_within() {
+  local i n=$(( ${2:-5} * 10 ))
+  for i in $(seq 1 "$n"); do kill -0 "$1" 2>/dev/null || return 0; sleep 0.1; done
+  return 1
+}
 # bridges: processes whose command line is a bridge on this mailbox. The
 # check watcher is a forked copy of the bridge, so it shows the same command
 # line. Its pid is in check-watch.pid and it is not a second bridge.
@@ -130,6 +134,80 @@ printf '\n== a bridge started without --planner ==\n'
 pkill -P "$PAIRED" 2>/dev/null; kill "$PAIRED" 2>/dev/null; exits_within "$PAIRED" || nope "the paired bridge did not stop"
 "${BENV[@]}" "$ROOT_DIR/bin/tandem-bridge" --mailbox "$MB" --once >"$TMP/bridge.noflag.log" 2>&1
 has "it delivers to the planner pair.json names" "$(cat "$TMP/bridge.noflag.log")" "-> planner-3"
+
+printf '\n== removing the mailbox stops the bridge ==\n'
+rm -f "$MB/bridge.ready"
+bridge rmbox; RMBOX=$BPID
+if ready; then
+  ok "the bridge starts before mailbox removal"
+else
+  nope "the bridge is not ready: $(cat "$TMP/bridge.rmbox.log")"
+fi
+rm -rf "$MB"
+if exits_within "$RMBOX" 35; then
+  wait "$RMBOX" 2>/dev/null && ok "it exits 0 when the mailbox is removed" || nope "it exited non-zero when the mailbox was removed"
+else
+  nope "the bridge kept running after mailbox removal"
+  pkill -P "$RMBOX" 2>/dev/null; kill "$RMBOX" 2>/dev/null
+fi
+[ ! -e "$MB" ] && ok "and does not recreate the mailbox" || nope "mailbox recreated: $(ls -la "$MB" 2>/dev/null)"
+
+printf '\n== bridge.stop stops the bridge ==\n'
+mkdir -p "$MB"
+bridge stoptest; STOPPID=$BPID
+if ready; then
+  ok "the bridge starts before bridge.stop"
+else
+  nope "the bridge is not ready: $(cat "$TMP/bridge.stoptest.log")"
+fi
+: > "$MB/bridge.stop"
+if exits_within "$STOPPID" 35; then
+  wait "$STOPPID" 2>/dev/null && ok "it exits 0 when bridge.stop appears" || nope "it exited non-zero on bridge.stop"
+else
+  nope "the bridge kept running with bridge.stop"
+  pkill -P "$STOPPID" 2>/dev/null; kill "$STOPPID" 2>/dev/null
+fi
+[ ! -e "$MB/bridge.pid" ] && ok "and removes its pid file" || nope "bridge.pid left: $(cat "$MB/bridge.pid" 2>/dev/null)"
+has "and logs the stop request at the end" "$(tail -n 2 "$TMP/bridge.stoptest.log")" "stop requested by tandem-unpair"
+has "and ends with the stopped line" "$(tail -n 1 "$TMP/bridge.stoptest.log")" "tandem-bridge: stopped"
+
+printf "\n== tandem-pair does not reuse a stopping bridge ==\n"
+rm -f "$MB/bridge.ready" "$MB/bridge.stop"
+OUT=$(pair_start)
+OLD_BRIDGE=$(cat "$MB/bridge.pid" 2>/dev/null)
+STARTED="$STARTED $OLD_BRIDGE"
+kill -0 "$OLD_BRIDGE" 2>/dev/null && ok "a bridge starts before unpair stops it" || nope "setup bridge not running: $OUT"
+# The #131 sequence: write bridge.stop and send TERM without waiting, then
+# run tandem-pair's start path immediately.
+: > "$MB/bridge.stop"
+kill "$OLD_BRIDGE" 2>/dev/null
+OUT=$(pair_start); rc=$?
+NEW_BRIDGE=$(cat "$MB/bridge.pid" 2>/dev/null)
+STARTED="$STARTED $NEW_BRIDGE"
+[ "$rc" -eq 0 ] && ok "tandem-pair succeeds while the old bridge is stopping" || nope "pair_start rc $rc: $OUT"
+case "$OUT" in
+  *"relay bridge already running"*) nope "reused the stopping bridge: $OUT" ;;
+  *) ok "does not print relay bridge already running" ;;
+esac
+has "says the old bridge was stopping" "$OUT" "the relay bridge (pid $OLD_BRIDGE) was stopping, so a new one is started."
+[ -n "$NEW_BRIDGE" ] && [ "$NEW_BRIDGE" != "$OLD_BRIDGE" ] \
+  && ok "starts a new bridge recorded in bridge.pid" \
+  || nope "bridge.pid did not change (old=$OLD_BRIDGE, new=$NEW_BRIDGE): $OUT"
+[ ! -e "$MB/bridge.stop" ] && ok "removes bridge.stop" || nope "bridge.stop remained"
+sleep 2
+kill -0 "$NEW_BRIDGE" 2>/dev/null && ok "the new bridge stays alive 2 s later" || nope "the new bridge exited: $(cat "$MB/bridge.log" 2>/dev/null)"
+pkill -P "$NEW_BRIDGE" 2>/dev/null; kill "$NEW_BRIDGE" 2>/dev/null; exits_within "$NEW_BRIDGE" || nope "new bridge did not stop"
+
+printf "\n== tandem-pair removes stale bridge.stop when no bridge runs ==\n"
+printf '999999\n' > "$MB/bridge.pid"
+: > "$MB/bridge.stop"
+OUT=$(pair_start); rc=$?
+AFTER_STALE=$(cat "$MB/bridge.pid" 2>/dev/null)
+STARTED="$STARTED $AFTER_STALE"
+[ "$rc" -eq 0 ] && [ ! -e "$MB/bridge.stop" ] && ok "removes stale bridge.stop when bridge.pid is dead" || nope "stale bridge.stop: rc $rc, out=$OUT"
+sleep 2
+kill -0 "$AFTER_STALE" 2>/dev/null && ok "and the new bridge stays alive" || nope "bridge exited right after start: $(cat "$MB/bridge.log" 2>/dev/null)"
+pkill -P "$AFTER_STALE" 2>/dev/null; kill "$AFTER_STALE" 2>/dev/null; exits_within "$AFTER_STALE" || nope "stale-stop bridge did not stop"
 
 printf '\ntests/test-bridge-single: passed %d, failed %d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
