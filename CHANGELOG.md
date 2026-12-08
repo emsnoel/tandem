@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.1](https://github.com/emsnoel/tandem/compare/v0.22.0...v0.22.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* tidy three loose ends of the whole-feature review ([9620e76](https://github.com/emsnoel/tandem/commit/9620e765478297e309d46cbde98ce49adf4a7a43)), closes [#157](https://github.com/emsnoel/tandem/issues/157) [#158](https://github.com/emsnoel/tandem/issues/158) [#159](https://github.com/emsnoel/tandem/issues/159)
+
 ## [0.22.0](https://github.com/emsnoel/tandem/compare/v0.21.0...v0.22.0) (2026-12-07)
 
 
