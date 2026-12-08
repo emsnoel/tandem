@@ -27,8 +27,8 @@ func (s *Store) ArchiveRun(ctx context.Context, runID string) error {
 		return err
 	}
 	defer tx.rollback()
-	var st, checkout string
-	err = tx.conn.QueryRowContext(ctx, `SELECT r.state, p.checkout_id FROM runs r JOIN projects p ON p.id=r.project_id WHERE r.id=?`, runID).Scan(&st, &checkout)
+	var st, code, checkout string
+	err = tx.conn.QueryRowContext(ctx, `SELECT r.state, COALESCE(r.pause_code,''), p.checkout_id FROM runs r JOIN projects p ON p.id=r.project_id WHERE r.id=?`, runID).Scan(&st, &code, &checkout)
 	if errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("%w: there is no run %s", workflow.ErrConflict, runID)
 	}
@@ -62,6 +62,11 @@ func (s *Store) ArchiveRun(ctx context.Context, runID string) error {
 	if n, err := count(`SELECT count(*) FROM jobs j JOIN attempts a ON a.id=j.attempt_id WHERE a.run_id=? AND j.state IN ('pending','running','cancelling','unknown')`, runID); err != nil {
 		return err
 	} else if n > 0 {
+		// Recover ends the jobs of a stopped or finished run only. A run
+		// paused for anything else may still have a builder at work (#128).
+		if st == "paused" && code != "stopped" {
+			return busy("run %s has %d job(s) whose outcome is open, and it is paused (%s), not stopped; stop it with tandem build stop --root DIR and tandem build wait --root DIR --until paused --tick, end them with tandem state recover --run %s, then archive again", runID, n, code, runID)
+		}
 		return busy("run %s has %d job(s) whose outcome is open; end them with tandem state recover --run %s, then archive again", runID, n, runID)
 	}
 	if n, err := count(`SELECT count(*) FROM checkout_leases WHERE checkout_id=? AND state IN ('owned','reconciling')`, checkout); err != nil {

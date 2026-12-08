@@ -113,3 +113,36 @@ func TestEndFinishedRunJobsEndsOnlyAFinishedRunsJobs(t *testing.T) {
 		})
 	}
 }
+
+// tandem state recover ends a stopped or finished run's open jobs, but not a
+// run paused for another reason: its builder may still be at work. That run's
+// refusal names the stop first, or its advice loops (#128).
+func TestArchiveRefusalForAnOpenJobNamesWhatEndsIt(t *testing.T) {
+	for _, c := range []struct {
+		state, code string
+		want        []string
+	}{
+		{"paused", "stopped", []string{"tandem state recover --run "}},
+		{"finished", "", []string{"tandem state recover --run "}},
+		{"paused", "dispatch_failed", []string{"tandem build stop --root DIR", "tandem build wait --root DIR --until paused --tick", "tandem state recover --run "}},
+	} {
+		t.Run(c.state+"/"+c.code, func(t *testing.T) {
+			s, sd, _ := newSeededStore(t)
+			sd.exec(t, `UPDATE runs SET state=?, pause_code=NULLIF(?, '')`, c.state, c.code)
+			sd.exec(t, `INSERT INTO jobs(id,attempt_id,kind,state,input_hash,config_hash,runner_kind) VALUES(?,?,'builder','running',?,?,'herdr')`,
+				hexID(970), sd.AttemptID, sd.StartHash, sd.PacketHash)
+			err := s.ArchiveRun(ctx, sd.RunID)
+			if !errors.Is(err, workflow.ErrBusy) {
+				t.Fatalf("err %v", err)
+			}
+			for _, w := range c.want {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("refusal lacks %q: %v", w, err)
+				}
+			}
+			if c.code != "dispatch_failed" && strings.Contains(err.Error(), "tandem build stop") {
+				t.Errorf("a %s run is told to stop: %v", c.state, err)
+			}
+		})
+	}
+}
