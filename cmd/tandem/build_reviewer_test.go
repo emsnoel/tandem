@@ -16,19 +16,30 @@ import (
 )
 
 // A review prompt for a reviewer pane is typed into that pane, under the same
-// settled check as any review, and the pane is never reset: it is not a
-// builder starting a task.
-func TestHerdrReviewPromptGoesToTheReviewerPaneUnreset(t *testing.T) {
+// settled check as any review, in a fresh conversation. The packet carries all
+// a review needs, so the chat is reset first, as the builder's is for a task.
+// Kept, one chat grew to 271k tokens over six reviews (#130).
+func TestHerdrReviewPromptGoesToAFreshReviewerConversation(t *testing.T) {
 	p := newPane("idle")
+	p.resetTok, p.resetSession = "reset", "c2"
 	rc, err := transportFor(p).Send(context.Background(), delivery("review_prompt", "reviewer"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.resets != 0 || len(p.prompts) != 1 || p.prompts[0] != "reviewer: PROMPT h1" {
+	if p.resets != 1 || len(p.prompts) != 1 || p.prompts[0] != "reviewer: PROMPT h1" {
 		t.Fatalf("resets %d prompts %q", p.resets, p.prompts)
 	}
-	if rc.ExternalID != "s1" {
-		t.Fatalf("the receipt names %q, not the reviewer's conversation", rc.ExternalID)
+	if rc.ExternalID != "c2" {
+		t.Fatalf("the receipt names %q, not the reviewer's fresh conversation", rc.ExternalID)
+	}
+	// A reset that fails sends nothing; the next tick tries again.
+	stuck := newPane("idle")
+	stuck.resetTok = "unconfirmed"
+	if _, err := transportFor(stuck).Send(context.Background(), delivery("review_prompt", "reviewer")); !runner.IsNotSent(err) {
+		t.Fatalf("a review typed into an unreset reviewer: %v", err)
+	}
+	if len(stuck.prompts) != 0 {
+		t.Fatalf("typed %q after a failed reset", stuck.prompts)
 	}
 
 	busy := newPane("working")
@@ -42,15 +53,16 @@ func TestHerdrReviewPromptGoesToTheReviewerPaneUnreset(t *testing.T) {
 
 // The feature review's prompt goes to the reviewer pane exactly as a task's
 // review prompt does, and the sender knows its kind: an unknown kind is refused.
-func TestHerdrFeatureReviewPromptGoesToTheReviewerPaneUnreset(t *testing.T) {
-	if got, want := effectPolicies["feature_review_prompt"], effectPolicies["review_prompt"]; got != want || !got.settled || !got.confirm {
+func TestHerdrFeatureReviewPromptGoesToAFreshReviewerConversation(t *testing.T) {
+	if got, want := effectPolicies["feature_review_prompt"], effectPolicies["review_prompt"]; got != want || !got.settled || !got.confirm || !got.reset {
 		t.Fatalf("feature_review_prompt policy %+v, review_prompt policy %+v", got, want)
 	}
 	p := newPane("idle")
+	p.resetTok, p.resetSession = "reset", "c2"
 	if _, err := transportFor(p).Send(context.Background(), delivery("feature_review_prompt", "reviewer")); err != nil {
 		t.Fatal(err)
 	}
-	if p.resets != 0 || len(p.prompts) != 1 || p.prompts[0] != "reviewer: PROMPT h1" {
+	if p.resets != 1 || len(p.prompts) != 1 || p.prompts[0] != "reviewer: PROMPT h1" {
 		t.Fatalf("resets %d prompts %q", p.resets, p.prompts)
 	}
 	busy := newPane("working")

@@ -94,7 +94,13 @@ func resetKind(root, name string) string {
 // conversation's id when the reset proved one. why says what the pane showed
 // when the reset went unconfirmed, and is "" otherwise.
 func runReset(d resetDeps, name, root string, timeout time.Duration, dry bool) (tok, session, why string, err error) {
-	kind := resetKind(root, name)
+	return runResetAs(d, name, root, resetKind(root, name), timeout, dry)
+}
+
+// runResetAs is runReset for a pane whose kind the caller knows, such as a
+// run's reviewer: the run was started with it, and the records may name only
+// the builder.
+func runResetAs(d resetDeps, name, root, kind string, timeout time.Duration, dry bool) (tok, session, why string, err error) {
 	if kind == "" {
 		return "skip:no-identity", "", "", nil
 	}

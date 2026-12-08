@@ -66,6 +66,13 @@ func (c codexAdapter) Resolve(s Spec) (Launch, error) {
 	if s.Role.Unattended() {
 		l.Args = append(l.Args, "-c", "check_for_update_on_startup=false")
 	}
+	// A reviewer picked a plugin's code-review skill by itself, and the skill
+	// started sub-agents that each copied the reviewer's whole history (#130).
+	// The packet holds all a review needs: no skills, one thread.
+	if s.Role == RoleReviewer {
+		l.Args = append(l.Args, "-c", "skills.include_instructions=false",
+			"-c", "features.multi_agent_v2.max_concurrent_threads_per_session=1")
+	}
 
 	if s.Model != "" {
 		l.Args = append(l.Args, "--model", s.Model)

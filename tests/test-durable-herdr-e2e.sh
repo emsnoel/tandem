@@ -130,7 +130,9 @@ NOTICES=$(cut -f1 "$FAKE/prompts" | grep -c '^planner$')
 tickn
 [ "$(cut -f1 "$FAKE/prompts" | grep -c '^planner$')" -eq 1 ] && ok "and never again" || nope "the notice repeated"
 
-[ "$(wc -l < "$FAKE/resets" 2>/dev/null | tr -d ' ')" = 2 ] && ok "each task went to a freshly reset conversation (two resets for two tasks)" || nope "resets: $(cat "$FAKE/resets" 2>/dev/null | tr '\n' ' ')"
+# Each task, and each review of it, starts in a freshly reset conversation (#130).
+[ "$(cut -f1 "$FAKE/resets" 2>/dev/null | tr '\n' ' ')" = "builder reviewer builder reviewer " ] \
+  && ok "each task and each review went to a freshly reset conversation" || nope "resets: $(cat "$FAKE/resets" 2>/dev/null | tr '\n' ' ')"
 
 printf '\n== a finished run is archived, and the checkout takes the next run ==\n'
 OPEN=$(td3 build status --root "$R3" --json | jq '[.tasks[].attempts[]?] | length')

@@ -313,3 +313,17 @@ func TestExplainResetNamesWhoWasReset(t *testing.T) {
 		}
 	}
 }
+
+// A run resets its reviewer before each review (#130). The run knows the
+// reviewer's kind, so the reset types that kind's command, even when no
+// reviewer.json names the pane and the builder is another kind.
+func TestARunResetsItsReviewerAsTheKindTheRunKnows(t *testing.T) {
+	f := &fakeHerdr{states: []*herdr.Agent{kindAgent("claude", "idle", "s1", 0), kindAgent("claude", "idle", "s2", 0)}}
+	tok, _, _, err := runResetAs(f.registryDeps(), "reviewer", rootWith(t, codexBuilder, ""), "claude", 15*time.Second, false)
+	if err != nil || tok != "reset" {
+		t.Fatalf("got %q, %v; want reset", tok, err)
+	}
+	if len(f.kinds) != 1 || f.kinds[0] != "claude" || len(f.submitted) != 1 || f.submitted[0] != "/clear" {
+		t.Errorf("kinds %v submitted %v, want claude and /clear", f.kinds, f.submitted)
+	}
+}

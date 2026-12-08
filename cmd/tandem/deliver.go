@@ -27,7 +27,7 @@ type deliverPolicy struct {
 	// settled refuses a pane mid-turn. Without it, a prompt typed into a
 	// running turn queues behind it.
 	settled bool
-	// reset gives the pane a fresh conversation first (a task).
+	// reset gives the pane a fresh conversation first (a task or a review).
 	reset bool
 	// confirm watches a pane that was settled until the turn is seen to run
 	// (confirm_start.go).
@@ -40,9 +40,12 @@ type deliverPolicy struct {
 // effectPolicies is every durable effect the transport types into a pane. None
 // waits: a refused effect is tried again on the run's next tick.
 var effectPolicies = map[string]deliverPolicy{
-	"builder_dispatch":      {settled: true, reset: true, confirm: true},
-	"review_prompt":         {settled: true, confirm: true},
-	"feature_review_prompt": {settled: true, confirm: true},
+	"builder_dispatch": {settled: true, reset: true, confirm: true},
+	// A review's packet carries all it needs, so the reviewer starts each one
+	// in a fresh conversation, as the builder does each task. Kept, one chat
+	// grew to 271k tokens over six reviews (#130).
+	"review_prompt":         {settled: true, reset: true, confirm: true},
+	"feature_review_prompt": {settled: true, reset: true, confirm: true},
 	// A reminder to hand back goes into the builder's same conversation, and
 	// only once its pane has settled.
 	"builder_reminder": {settled: true, confirm: true},
