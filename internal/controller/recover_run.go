@@ -56,8 +56,9 @@ func (c *Controller) recover(ctx context.Context, runID string, feature bool) er
 	}
 	// A finished run has nothing to drive, and a stopped one released its
 	// writer on purpose: taking the lease back would only block its archive.
+	// A finished run waits for nothing, so any job it still holds open ends.
 	if run.State == "finished" {
-		return nil
+		return c.d.State.EndFinishedRunJobs(ctx, run.ID)
 	}
 	if stopped {
 		if err := c.readLateAcknowledgements(ctx, run); err != nil {

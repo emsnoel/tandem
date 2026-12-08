@@ -151,6 +151,20 @@ func (s *Store) EndStoppedRunJobs(ctx context.Context, runID string) error {
 	return err
 }
 
+// EndFinishedRunJobs cancels every job a finished run still holds open. A
+// finished run waits for nothing, so no outcome can still arrive for them.
+// A run in any other state is left alone.
+func (s *Store) EndFinishedRunJobs(ctx context.Context, runID string) error {
+	if err := s.writable(); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET state='cancelled', completed_ms=?
+		WHERE state IN ('pending','running','cancelling','unknown') AND attempt_id IN (SELECT id FROM attempts WHERE run_id=?)
+		AND EXISTS (SELECT 1 FROM runs WHERE id=? AND state='finished')`,
+		s.now().UnixMilli(), runID, runID)
+	return err
+}
+
 func randomID() (string, error) {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {

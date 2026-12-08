@@ -90,3 +90,26 @@ func TestArchiveRunRetainsEverythingAndRefusesWhileWorkIsOpen(t *testing.T) {
 		t.Errorf("an unknown run: %v", err)
 	}
 }
+
+// A finished run's open jobs end, of every open state; any other run keeps
+// them, because an outcome may still arrive (#166).
+func TestEndFinishedRunJobsEndsOnlyAFinishedRunsJobs(t *testing.T) {
+	for _, runState := range []string{"finished", "paused", "running"} {
+		t.Run(runState, func(t *testing.T) {
+			s, sd, _ := newSeededStore(t)
+			sd.exec(t, `UPDATE runs SET state=?`, runState)
+			for i, st := range []string{"pending", "running", "cancelling", "unknown"} {
+				sd.exec(t, `INSERT INTO jobs(id,attempt_id,kind,state,input_hash,config_hash,runner_kind) VALUES(?,?,'check',?,?,?,'local-check')`,
+					hexID(960+i), sd.AttemptID, st, sd.StartHash, sd.PacketHash)
+			}
+			if err := s.EndFinishedRunJobs(ctx, sd.RunID); err != nil {
+				t.Fatal(err)
+			}
+			var open int
+			s.db.QueryRowContext(ctx, `SELECT count(*) FROM jobs WHERE state IN ('pending','running','cancelling','unknown')`).Scan(&open)
+			if want := map[bool]int{true: 0, false: 4}[runState == "finished"]; open != want {
+				t.Fatalf("%d open jobs, want %d", open, want)
+			}
+		})
+	}
+}

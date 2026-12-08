@@ -68,6 +68,11 @@ func StartCheck(ctx context.Context, st *state.Store, art *artifact.Store, spec 
 	if err := st.AdoptArtifact(ctx, cfg); err != nil {
 		return CheckRequest{}, err
 	}
+	// A check job of this attempt still open belongs to a process that died
+	// mid-check. This one replaces it.
+	if err := st.CancelOpenChecks(ctx, spec.AttemptID); err != nil {
+		return CheckRequest{}, err
+	}
 	if err := st.InsertJob(ctx, workflow.Job{ID: id, AttemptID: spec.AttemptID, Kind: "check", State: "running",
 		InputHash: spec.InputHash, ConfigHash: cfg, RunnerKind: "local-check"}); err != nil {
 		return CheckRequest{}, err
