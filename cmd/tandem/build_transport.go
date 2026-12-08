@@ -290,7 +290,7 @@ func (t *herdrTransport) ObserveAgent(_ context.Context, name string) (runner.Ob
 		obs.State, obs.Blocked = runner.ObsRunning, st == "blocked"
 	case agent.Settled(st):
 		if _, busy := busyInBackground(t.d.screen, a.Kind, name); busy {
-			obs.State = runner.ObsRunning
+			obs.State, obs.Background = runner.ObsRunning, true
 		} else {
 			obs.State = runner.ObsCompleted
 		}

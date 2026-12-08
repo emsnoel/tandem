@@ -3,6 +3,8 @@ package controller
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -249,5 +251,58 @@ func TestRunRejectsAPaneReplyWithUnescapedQuotesAtOnce(t *testing.T) {
 	var recorded workflow.ReviewResult
 	if err := json.Unmarshal(raw, &recorded); err != nil || len(recorded.Findings) != 1 || recorded.Findings[0].Message != quoted {
 		t.Fatalf("recorded %s (%v); want the message %q as written", raw, err, quoted)
+	}
+}
+
+func TestRunPausesAtOnceWhenReviewerHitsUsageLimit(t *testing.T) {
+	t.Parallel()
+	e := newCEnv(t)
+	e.reviewerKind = "codex"
+	att := e.toDeliveredReview()
+	limitLine := "■ You've hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro) or try again at 11:03 AM."
+	screen := "› Review task 1.\n\n  " + limitLine + "\n\n› Ask Codex to do anything\n  GPT-6.1-Sol · /tmp/project\n"
+	e.reviewerFinished(att, "reviewer-session")
+	e.tr.setPane("reviewer-session", screen)
+	e.tick()
+
+	run := e.runRow()
+	if run.State != "paused" || run.PauseCode != pauseReview {
+		t.Fatalf("run %s/%s; want paused/%s", run.State, run.PauseCode, pauseReview)
+	}
+	limitPath := filepath.Join(RunDir(e.relay, e.runID), "reviewer-limit.txt")
+	gotLimit, err := os.ReadFile(limitPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", limitPath, err)
+	}
+	if strings.TrimSpace(string(gotLimit)) != limitLine {
+		t.Fatalf("reviewer-limit.txt = %q, want %q", strings.TrimSpace(string(gotLimit)), limitLine)
+	}
+
+	// Recording a review result clears the review pause and removes reviewer-limit.txt.
+	if err := e.review(att, workflow.ReviewStatusPassed); err != nil {
+		t.Fatalf("RecordReview: %v", err)
+	}
+	if st, code := e.runState(); st != "running" || code != "" {
+		t.Fatalf("run %s/%s after recorded review; want running", st, code)
+	}
+	if _, err := os.Stat(limitPath); !os.IsNotExist(err) {
+		t.Fatalf("reviewer-limit.txt still exists after review result recorded: %v", err)
+	}
+}
+
+func TestRunLeavesACodexPaneWithoutReplyOrLimitAlone(t *testing.T) {
+	t.Parallel()
+	e := newCEnv(t)
+	e.reviewerKind = "codex"
+	att := e.toDeliveredReview()
+	e.reviewerFinished(att, "reviewer-session")
+	e.tr.setPane("reviewer-session", "› Review task 1.\n\n• Thinking about it\n\n› Ask Codex to do anything\n")
+	e.tick()
+
+	if run := e.runRow(); run.State == "paused" {
+		t.Fatalf("a missing reply with no limit message paused the run (%s)", run.PauseCode)
+	}
+	if _, err := os.Stat(filepath.Join(RunDir(e.relay, e.runID), ReviewerLimitFile)); !os.IsNotExist(err) {
+		t.Fatalf("reviewer-limit.txt exists without a limit message: %v", err)
 	}
 }

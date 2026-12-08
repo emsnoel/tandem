@@ -115,6 +115,7 @@ _pn_what() {
     dispatch_failed)    echo "the task never reached a working builder." ;;
     builder_silent)     echo "the builder started this task, then went idle without handing anything back. A provider failure, an expired login, used-up quota or a turn that ended early can do this." ;;
     builder_blocked)    echo "the builder is waiting on an approval or question dialog in its pane." ;;
+    builder_background) echo "the builder's turn is held open by background work it started, so its handback is not applied." ;;
     agent_exited)       echo "the builder or reviewer CLI quit, so its pane no longer runs it." ;;
     agent_unsupported)  echo "the run uses an agent kind tandem no longer supports." ;;
     no_reviewer)        echo "the run has no reviewer pane, and the builder never reviews." ;;
@@ -185,10 +186,19 @@ _pn_builder_blocked() {
   restart_steps "$1" "$2" alt
 }
 
-# pause_note CODE RUN ROOT TASK BUILDER REVIEWER REASON PLAN COLLABORATION MAILBOX FEATURE ("open" or "unsent" when review_unknown waits on the feature review's prompt, "failed" or "changed")
+# A recover clears this pause once the background work is gone.
+_pn_builder_background() {
+  _pn_read_pane "$3" "Look at the builder pane ${3:-NAME}'s footer for the running shell or task."
+  _pn_step "End the running shell or task in that pane yourself. Tandem never stops background work or presses anything there. A stop waits for it too, so end it whichever way you go on."
+  _pn_step "Then let the run go on. This clears the pause once the background work is gone, and the held handback is applied on the next pass." \
+    "tandem build recover --root $(printf %q "$2")"
+  restart_steps "$1" "$2" alt
+}
+
+# pause_note CODE RUN ROOT TASK BUILDER REVIEWER REASON PLAN COLLABORATION MAILBOX FEATURE ("open" or "unsent" when review_unknown waits on the feature review's prompt, "failed" or "changed") REVIEW_LIMIT
 pause_note() {
   local code="${1:-}" run="${2:-}" root="${3:-}" task="${4:-}" builder="${5:-}" reviewer="${6:-}" reason="${7:-}" collab="${9:-}"
-  local q what feature="${11:-}"; q=$(printf %q "$root"); what=$(_pn_what "$code" "$feature")
+  local q what feature="${11:-}" limit="${12:-}"; q=$(printf %q "$root"); what=$(_pn_what "$code" "$feature")
   _pn_n=0; _pn_plan="${8:-}"; _pn_mailbox="${10:-}"; if [[ "$code" == stopping ]]; then
     printf '[build] Run %s is stopping: it is waiting for the builder'"'"'s current turn to end.\n' "$run"
   elif [[ -n "$what" ]]; then
@@ -209,42 +219,35 @@ pause_note() {
   printf '\nWhat to do:\n'
   case "$code" in
     check_failed)
-      if [[ -n "$reason" ]]; then
-        _pn_step "Read what the check reported above. If it printed nothing, run the task's check command yourself in the repo to see why it failed. Fix the cause in the code or the check."
-      else
-        _pn_step "The check's log could not be read here. Run the task's check command yourself in the repo and read its output. Fix the cause in the code or the check."
-      fi
+      if [[ -n "$reason" ]]; then _pn_step "Read what the check reported above. If it printed nothing, run the task's check command yourself in the repo to see why it failed. Fix the cause in the code or the check."
+      else _pn_step "The check's log could not be read here. Run the task's check command yourself in the repo and read its output. Fix the cause in the code or the check."; fi
       restart_steps "$run" "$root" ;;
     source_mutated)
       [[ "$feature" == changed ]] && { _pn_feature_changed "$run" "$root"; return 0; }
       _pn_step "Look at what changed with git status. Commit any stray changes or set them aside, such as with git stash."
       restart_steps "$run" "$root" ;;
     review_failed)
-      if [[ -n "$reason" ]]; then
-        _pn_read_pane "$reviewer" "Read the findings above, and the reviewer pane for the rest."
-      else
-        _pn_read_pane "$reviewer" "Read the reviewer pane for what it found."
-      fi
+      if [[ -n "$reason" ]]; then _pn_read_pane "$reviewer" "Read the findings above, and the reviewer pane for the rest."
+      else _pn_read_pane "$reviewer" "Read the reviewer pane for what it found."; fi
       _pn_step "If the findings are wrong, overrule the review. The next tick accepts the task and starts the next one." "tandem build accept --task ${task:-N} --waive review --because WHY --root $q"
       restart_steps "$run" "$root" alt ;;
     review_unknown)
-      [[ "$feature" == open || "$feature" == unsent ]] && { _pn_feature_unknown "$root" "$reviewer" "$feature"; return 0; }
-      _pn_read_pane "$reviewer" "Read the reviewer pane for its reply. A pane can show only the end of a reply. The reviewer's log, named above, holds it whole."
-      _pn_step "Save the whole JSON object of the reply to a file, then record it. The reply must carry the job_id, attempt_id, patch_hash and tree_hash listed above." "tandem build review-record --result FILE --root $q"
+      [[ -n "$limit" ]] && _pn_step "Wait until the limit resets (the time is in the line above), or pair a reviewer of another kind." "tandem-pair --reviewer KIND"
+      [[ "$feature" == open || "$feature" == unsent ]] && { _pn_feature_unknown "$root" "$reviewer" "$feature" "$limit"; return 0; }
+      if [[ -z "$limit" ]]; then _pn_read_pane "$reviewer" "Read the reviewer pane for its reply. A pane can show only the end of a reply. The reviewer's log, named above, holds it whole."
+        _pn_step "Save the whole JSON object of the reply to a file, then record it. The reply must carry the job_id, attempt_id, patch_hash and tree_hash listed above." "tandem build review-record --result FILE --root $q"; fi
       _pn_step "Or overrule the review instead." "tandem build accept --task ${task:-N} --waive review --because WHY --root $q"
       restart_steps "$run" "$root" alt ;;
     stuck) _pn_read_pane "$builder" "Read the builder pane for its report."; restart_steps "$run" "$root" ;;
     repairs_exhausted)
-      if [[ -n "$reason" ]]; then
-        _pn_step "Read what kept failing, above."
-      else
-        _pn_read_pane "$reviewer" "Read the reviewer pane for what kept failing."
-      fi
+      if [[ -n "$reason" ]]; then _pn_step "Read what kept failing, above."
+      else _pn_read_pane "$reviewer" "Read the reviewer pane for what kept failing."; fi
       _pn_step "If the work is good enough, overrule the review. Add --waive check if the check failed too. The next tick accepts the task and starts the next one." "tandem build accept --task ${task:-N} --waive review --because WHY --root $q"
       restart_steps "$run" "$root" alt ;;
     writer_unknown) _pn_writer_unknown "$run" "$root" "$task" "$builder" ;;
     builder_silent) _pn_builder_silent "$run" "$root" "$builder" ;;
     builder_blocked) _pn_builder_blocked "$run" "$root" "$builder" ;;
+    builder_background) _pn_builder_background "$run" "$root" "$builder" ;;
     dispatch_failed)
       _pn_step "Fix the builder pane ${builder:-NAME}. A model the CLI rejects, an expired login, a used-up quota or a startup dialog looks like this. Re-run tandem-pair if the pane is gone."
       _pn_step "If the pair has no reviewer: $REVIEWER_REMEDY"
@@ -272,11 +275,8 @@ pause_note() {
       _pn_read_log "Read the error tandem logged when it could not build the task."
       restart_steps "$run" "$root" ;;
     recovery_blocked|verification_identity|verification_stale)
-      if [[ -n "$reason" ]]; then
-        _pn_step "Read the cause above."
-      else
-        _pn_step "Read where the task stands." "tandem build status --root $q"
-      fi
+      if [[ -n "$reason" ]]; then _pn_step "Read the cause above."
+      else _pn_step "Read where the task stands." "tandem build status --root $q"; fi
       restart_steps "$run" "$root" ;;
     stopped)
       # The stop is over, and the owner may be ahead of this note.

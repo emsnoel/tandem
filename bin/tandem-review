@@ -269,6 +269,7 @@ fi
 
 [[ "$TARGET_STATUS" == blocked ]] \
   && die "$TARGET_ROLE is blocked at a dialog. Inspect pane $TARGET_PANE and clear it first."
+wait_reviewer
 
 if [[ "$MODE" == diff ]]; then
   # diff(1) exits 1 when the files differ, which is expected.

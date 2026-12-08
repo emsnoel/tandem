@@ -2,6 +2,8 @@ package controller
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -227,5 +229,40 @@ func TestFeaturePromptStatesTheOpenHighFindingRule(t *testing.T) {
 	text := featureReviewPrompt(featureReviewData{ID: "id", Tasks: 2})
 	if !strings.Contains(text, "passed cannot carry an open finding of severity high or critical") {
 		t.Fatalf("the prompt leaves out the rule:\n%s", text)
+	}
+}
+
+func TestFeatureReviewPausesAtOnceWhenReviewerHitsUsageLimit(t *testing.T) {
+	t.Parallel()
+	e := newCEnv(t)
+	e.reviewerKind = "codex"
+	e.startFeature()
+	e.acceptAll()
+	e.tick()
+	e.featureSettled()
+	limitLine := "■ You've hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro) or try again at 11:03 AM."
+	e.tr.setPane("reviewer-session", "› Review the whole feature.\n\n  "+limitLine+"\n\n› Ask Codex to do anything\n")
+	e.tick()
+
+	if st, code := e.runState(); st != "paused" || code != pauseReview {
+		t.Fatalf("run %s/%s; want paused/%s", st, code, pauseReview)
+	}
+	limitPath := filepath.Join(RunDir(e.relay, e.runID), ReviewerLimitFile)
+	gotLimit, err := os.ReadFile(limitPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", limitPath, err)
+	}
+	if strings.TrimSpace(string(gotLimit)) != limitLine {
+		t.Fatalf("reviewer-limit.txt = %q, want %q", strings.TrimSpace(string(gotLimit)), limitLine)
+	}
+
+	if err := e.c.RecordFeatureReviewRaw(ctx, e.runID, encode(e.featureReply(workflow.ReviewStatusPassed))); err != nil {
+		t.Fatalf("RecordFeatureReviewRaw: %v", err)
+	}
+	if st, _ := e.runState(); st != "running" {
+		t.Fatalf("run %s after recorded feature review; want running", st)
+	}
+	if _, err := os.Stat(limitPath); !os.IsNotExist(err) {
+		t.Fatalf("reviewer-limit.txt still exists after feature review recorded: %v", err)
 	}
 }

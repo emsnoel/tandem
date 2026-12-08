@@ -141,6 +141,9 @@ func (c *Controller) applyCandidate(ctx context.Context, run state.Run, cfg runC
 	if !res.Applied {
 		return nil // the fence moved: a fresh pass decides again
 	}
+	if res.ClearedPause {
+		clearReviewerLimit(cfg.relay(), run.ID)
+	}
 	return c.hook(c.hooks.afterCandidateApply)
 }
 

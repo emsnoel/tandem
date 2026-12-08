@@ -231,6 +231,21 @@ still is, the run stays paused. A handback also continues the run by itself.
 A stop waits for the builder's turn, and a dialog holds the turn, so answer or close the
 dialog before a restart too.
 
+## A builder held by background work
+
+A builder can finish its work and hand back while a background shell or task it started keeps
+running. Herdr reports its pane as idle, and tandem treats the pane as still working so the
+held handback is not applied yet. If it stays that way for 10 minutes, in the same turn, the
+run pauses as `builder_background` and the planner gets one note. The same clock file and the
+same restarts apply as for a silent builder.
+
+Look at the builder pane's footer for the running shell or task and end it in that pane, then
+continue the run. The recover clears the pause once the background work is gone, and applies
+any held handback on the next pass. While background work is still running, the run stays
+paused. A handback also continues the run by itself once the background work ends.
+
+    tandem build recover --root DIR
+
 ## Raising a budget
 
 Limits count input tokens and are stored in the run. A cached input token counts as a tenth

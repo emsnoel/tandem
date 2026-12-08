@@ -78,7 +78,7 @@ Progress lives in `state.sqlite` and an artifact store in the state home. The re
 ## Run states
 
 `running`, `paused` (with a `pause_code`), `stopping`, `finished` and `archived`. Common pause
-codes: `stopped`, `writer_unknown`, `builder_silent`, `builder_blocked`, `check_failed`,
+codes: `stopped`, `writer_unknown`, `builder_silent`, `builder_blocked`, `builder_background`, `check_failed`,
 `source_mutated`, `repairs_exhausted`, `plan_changed`, `context_too_large`, `memory_conflict`,
 `scheduling_blocked`, `no_reviewer`.
 
@@ -138,6 +138,10 @@ until the next run. The prompt doesn't carry staffing advice.
   Herdr has reported its pane blocked for 10 minutes. Tandem never answers the dialog. Answer
   it in the pane, then `tandem state recover --run ID --root DIR` continues the run. A dialog
   Herdr reports as idle is timed as `builder_silent` instead.
+- A builder whose turn ended with background work still running (such as a background shell
+  in Claude) pauses the run as `builder_background` once it stays that way for 10 minutes. End
+  the running shell or task in the builder's pane, then `tandem build recover --root DIR`
+  continues the run and applies any held handback on the next pass.
 - Herdr can report a pane as idle while an agent startup dialog is up. Start the agent to its
   prompt before starting a run.
 - A stop waits for the builder's current turn.

@@ -56,6 +56,8 @@ const (
 // host's count of the agent's status changes, so a turn that started and ended
 // between two observations still shows; 0 when the host reports none. Blocked
 // is a running agent the host says waits on an approval or question dialog.
+// Background means the pane is settled, but background work it started keeps
+// its turn open.
 type Observation struct {
 	State      string
 	Nonce      string
@@ -63,6 +65,7 @@ type Observation struct {
 	Session    string
 	StateSeq   int
 	Blocked    bool
+	Background bool
 }
 
 // Transport sends prompts and observes agents. Implementations exist per

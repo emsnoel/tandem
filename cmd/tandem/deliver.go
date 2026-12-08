@@ -60,10 +60,11 @@ var effectPolicies = map[string]deliverPolicy{
 // the bash senders and the bridge. Each is confirmed, so a script that typed
 // a prompt can say whether a turn ran on it. --wait-unblocked replaces wait.
 var senderPolicies = map[string]deliverPolicy{
-	// To the builder or reviewer. Mid-turn, a task or review typed here queues;
-	// the run refuses instead (effectPolicies).
+	// To the builder or reviewer. Mid-turn, a task typed here queues; the run
+	// refuses instead (effectPolicies). A review refuses mid-turn, so it never
+	// queues behind an unreset turn or reads a working footer as a dialog.
 	"task":   {confirm: true},
-	"review": {confirm: true},
+	"review": {settled: true, confirm: true},
 	// To the planner, which a person may be using: a dialog or a subagent's screen
 	// is waited out for up to two minutes.
 	"handback": {confirm: true, wait: 2 * time.Minute},

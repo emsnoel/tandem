@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/emsnoel/tandem/internal/agent"
 	"github.com/emsnoel/tandem/internal/runner"
 	"github.com/emsnoel/tandem/internal/state"
 	"github.com/emsnoel/tandem/internal/workflow"
@@ -72,15 +73,21 @@ func (c *Controller) takeFeatureReply(ctx context.Context, pr runner.PaneReader,
 		fr.AskedMS = c.d.Now().UnixMilli()
 	}
 	kind, name := cfg.agentFor(prompt)
+	pane, paneScreen := cachedPaneReader(ctx, pr, name)
 	texts := replyTexts{
 		func(id string) string { return c.loggedReplies(ctx, run, kind, obs.Session, id) },
-		func(string) string { text, _ := pr.ReadAgent(ctx, name, paneReviewLines); return text },
+		pane,
 	}
 	raw, broken := texts.reply(fr.ID)
 	switch {
 	case broken != nil:
 		return false, c.tellFeatureRefusal(ctx, run, cfg, fr, prompt, string(raw), broken.Error())
 	case raw == nil:
+		if run.State == "running" {
+			if line, hit := agent.UsageLimit(kind, paneScreen()); hit {
+				return true, c.pauseForReviewerLimit(ctx, run, cfg, "", prompt.ID, line)
+			}
+		}
 		return false, nil
 	}
 	err = c.RecordFeatureReviewRaw(ctx, run.ID, raw)
@@ -191,12 +198,12 @@ func (c *Controller) RecordFeatureReviewRaw(ctx context.Context, runID string, r
 	}
 	// One transaction completes the row, answers the prompt and moves the run,
 	// so a crash leaves the same reply to be recorded again.
-	return c.actOnFeatureReview(ctx, run, fr.ID, prompt, result.Status, resultHash)
+	return c.actOnFeatureReview(ctx, run, cfg, fr.ID, prompt, result.Status, resultHash)
 }
 
 // actOnFeatureReview ends the review with the reviewer's verdict and moves the
 // run on from it.
-func (c *Controller) actOnFeatureReview(ctx context.Context, run state.Run, reviewID string, prompt *workflow.Effect, status, resultHash string) error {
+func (c *Controller) actOnFeatureReview(ctx context.Context, run state.Run, cfg runConfig, reviewID string, prompt *workflow.Effect, status, resultHash string) error {
 	settle := state.FeatureSettle{ReviewID: reviewID, To: status, ResultHash: resultHash, PromptTo: "acknowledged"}
 	if prompt != nil {
 		settle.PromptID = prompt.ID
@@ -206,7 +213,13 @@ func (c *Controller) actOnFeatureReview(ctx context.Context, run state.Run, revi
 		// review_failed's exits all need a task attempt, which this review has
 		// none of. The same pause as for findings has the exits that fit.
 		settle.RunState, settle.PauseCode = "paused", pauseFeatureReview
-		return c.d.State.SettleFeatureReview(ctx, settle)
+		if err := c.d.State.SettleFeatureReview(ctx, settle); err != nil {
+			return err
+		}
+		if run.State == "paused" && run.PauseCode == pauseReview {
+			clearReviewerLimit(cfg.relay(), run.ID)
+		}
+		return nil
 	}
 	if prompt == nil {
 		return fmt.Errorf("%w: the prompt of the feature review of run %s is not in the run", workflow.ErrConflict, run.ID)
@@ -224,7 +237,13 @@ func (c *Controller) actOnFeatureReview(ctx context.Context, run state.Run, revi
 	if err := c.queueFinalNotice(ctx, run.ID, prompt.ID, ids); err != nil {
 		return err
 	}
-	return c.d.State.SettleFeatureReview(ctx, settle)
+	if err := c.d.State.SettleFeatureReview(ctx, settle); err != nil {
+		return err
+	}
+	if run.State == "paused" && run.PauseCode == pauseReview {
+		clearReviewerLimit(cfg.relay(), run.ID)
+	}
+	return nil
 }
 
 func decodeFeatureReply(raw []byte) (workflow.ReviewResult, error) {
@@ -265,5 +284,11 @@ func (c *Controller) resendFeaturePrompt(ctx context.Context, run state.Run) err
 	if err := c.d.State.RequeueEffect(ctx, prompt.ID); err != nil {
 		return err
 	}
-	return c.d.State.SetRunState(ctx, run.ID, "running", "")
+	if err := c.d.State.SetRunState(ctx, run.ID, "running", ""); err != nil {
+		return err
+	}
+	if cfg, err := c.config(ctx, run); err == nil {
+		clearReviewerLimit(cfg.relay(), run.ID)
+	}
+	return nil
 }

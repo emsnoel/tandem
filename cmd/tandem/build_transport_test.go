@@ -804,8 +804,8 @@ func TestClaudeBackgroundTaskIsObservedAsRunningAndRefusesDeliver(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if obs.State != runner.ObsRunning {
-		t.Fatalf("ObserveAgent state = %v, want ObsRunning while background shell is running", obs.State)
+	if obs.State != runner.ObsRunning || !obs.Background {
+		t.Fatalf("ObserveAgent = %+v, want ObsRunning with Background=true while background shell is running", obs)
 	}
 
 	res := deliverPrompt(d, deliverReq{name: "builder", text: "next task"}, deliverPolicy{settled: true, reset: true, confirm: true})
@@ -814,5 +814,16 @@ func TestClaudeBackgroundTaskIsObservedAsRunningAndRefusesDeliver(t *testing.T) 
 	}
 	if len(p.prompts) != 0 || p.resets != 0 {
 		t.Errorf("prompts=%v resets=%d, want neither typed into background work", p.prompts, p.resets)
+	}
+
+	idleScreen := screenFixture(t, "claude-idle-after-background.txt")
+	d.screen = func(string) (string, error) { return idleScreen, nil }
+	tr = newHerdrTransport(transportSpec{Builder: "builder", Kind: "claude"}, d)
+	obs, err = tr.ObserveAgent(context.Background(), "builder")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if obs.State != runner.ObsCompleted || obs.Background {
+		t.Fatalf("ObserveAgent without background shell = %+v, want ObsCompleted with Background=false", obs)
 	}
 }

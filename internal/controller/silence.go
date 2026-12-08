@@ -9,6 +9,8 @@ package controller
 // back, and pauses the run if it stays settled (silence_remind.go).
 // A pane that stays blocked at an approval or question dialog for the same
 // window pauses it too, as builder_blocked. Tandem never answers the dialog.
+// A pane that stays settled with background work keeping its turn open for the
+// same window pauses it as builder_background.
 //
 // Ticks are separate processes and the store's schema stays as it is, so the
 // clock is a small file in the run's directory. It only ever delays a pause: a
@@ -31,19 +33,21 @@ import (
 )
 
 const (
-	pauseBuilderSilent  = "builder_silent"
-	pauseBuilderBlocked = "builder_blocked"
-	silenceClockFile    = "builder-silence.json"
+	pauseBuilderSilent     = "builder_silent"
+	pauseBuilderBlocked    = "builder_blocked"
+	pauseBuilderBackground = "builder_background"
+	silenceClockFile       = "builder-silence.json"
 )
 
-// SilenceWindow is how long a started builder's pane may stay settled, or
-// blocked at a dialog, with nothing handed back. A variable so the shell tests can shorten it
+// SilenceWindow is how long a started builder's pane may stay settled, blocked
+// at a dialog, or held open by background work, with nothing handed back. A
+// variable so the shell tests can shorten it
 // (TANDEM_SILENCE_WINDOW_MS, cmd/tandem/confirm_start.go).
 var SilenceWindow = 10 * time.Minute
 
 // silenceClock is the turn being timed and when it was first and last seen.
 // Pause is the code the turn would pause with, which tells an idle pane from a
-// blocked one.
+// blocked or background-held one.
 type silenceClock struct {
 	AttemptID string `json:"attempt_id"`
 	Version   int64  `json:"version"`
@@ -147,28 +151,30 @@ func (c *Controller) observeBuilder(ctx context.Context, run state.Run, att work
 }
 
 // quietPause is the code a started builder's pane would pause with: settled is
-// builder_silent, blocked at a dialog is builder_blocked, and anything else is
-// not quiet.
+// builder_silent, blocked at a dialog is builder_blocked, settled with
+// background work is builder_background, and anything else is not quiet.
 func quietPause(obs runner.Observation) string {
 	switch {
 	case obs.State == runner.ObsCompleted:
 		return pauseBuilderSilent
 	case obs.State == runner.ObsRunning && obs.Blocked:
 		return pauseBuilderBlocked
+	case obs.State == runner.ObsRunning && obs.Background:
+		return pauseBuilderBackground
 	}
 	return ""
 }
 
-// quietCode reports whether code is one of the two pauses this file sets.
+// quietCode reports whether code is one of the quiet pauses this file sets.
 func quietCode(code string) bool {
-	return code == pauseBuilderSilent || code == pauseBuilderBlocked
+	return code == pauseBuilderSilent || code == pauseBuilderBlocked || code == pauseBuilderBackground
 }
 
 // watchSilence is the end of a running run's pass. It keeps the clock while the
-// current builder has started, not submitted and sits settled or blocked with
-// its queue unchanged. A settled pane is reminded once (silence_remind.go), and
-// the run pauses once a reminded pane has stayed settled for RemindWindow, or
-// any quiet pane for SilenceWindow. A
+// current builder has started, not submitted and sits settled, blocked, or held
+// open by background work with its queue unchanged. A settled pane is reminded
+// once (silence_remind.go), and the run pauses once a reminded pane has stayed
+// settled for RemindWindow, or any quiet pane for SilenceWindow. A
 // handback the tree keeps from applying stays queued, so it counts as silence
 // after the clock restarts once for it: the note says where the bridge logs why.
 // Nothing but the reminder is typed and nothing is ended, so a late handback
@@ -223,7 +229,7 @@ func (c *Controller) watchSilence(ctx context.Context, runID string, cfg runConf
 	return nil
 }
 
-// continueAfterHandback clears a silent or blocked pause once the builder's handback has
+// continueAfterHandback clears a quiet pause once the builder's handback has
 // been applied, whichever process applied it. Only that clears it on a tick: a
 // pane that merely moved waits for a recover, which a person asks for.
 func (c *Controller) continueAfterHandback(ctx context.Context, runID string) error {
@@ -240,9 +246,10 @@ func (c *Controller) continueAfterHandback(ctx context.Context, runID string) er
 
 // recoverSilence is a recover's part. Whoever recovers, nobody can say the pane
 // was watched before it, so the clock starts again: that is how a restart of the
-// bridge restarts it. The exceptions are the two quiet pauses. builder_silent
-// needs the clock to tell whether the turn moved on, and clears if it did.
+// bridge restarts it. The exceptions are the quiet pauses. builder_silent needs
+// the clock to tell whether the turn moved on, and clears if it did.
 // builder_blocked clears once the pane is seen past its dialog.
+// builder_background clears once the background work is gone.
 func (c *Controller) recoverSilence(ctx context.Context, runID string) error {
 	run, cfg, err := c.load(ctx, runID)
 	if err != nil {
@@ -261,19 +268,20 @@ func (c *Controller) recoverSilence(ctx context.Context, runID string) error {
 }
 
 // turnMovedOn compares the quiet attempt's pane with the turn the clock last
-// timed. A blocked pause has moved once the pane is working or settled and no
-// longer blocked. For a silent one, with no clock to compare, only a pane seen
-// working has moved. A pane the host cannot answer for has not.
+// timed. A blocked or background pause has moved once the pane is working or
+// settled and no longer blocked or held by background work. For a silent one,
+// with no clock to compare, only a pane seen working has moved. A pane the
+// host cannot answer for has not.
 func (c *Controller) turnMovedOn(ctx context.Context, run state.Run, cfg runConfig) (bool, error) {
 	att, found, err := c.builderAttempt(ctx, run)
 	if err != nil || !found || att.Implementation != workflow.ImplementationRunning {
 		return false, err // a handback applied is continueAfterHandback's to clear
 	}
 	obs, err := c.observeBuilder(ctx, run, att)
-	if err != nil || obs.Blocked {
+	if err != nil || obs.Blocked || obs.Background {
 		return false, nil
 	}
-	if obs.State == runner.ObsRunning || (run.PauseCode == pauseBuilderBlocked && obs.State == runner.ObsCompleted) {
+	if obs.State == runner.ObsRunning || ((run.PauseCode == pauseBuilderBlocked || run.PauseCode == pauseBuilderBackground) && obs.State == runner.ObsCompleted) {
 		return true, nil
 	}
 	last, ok := readSilenceClock(silenceClockPath(run, cfg))

@@ -25,14 +25,15 @@ _pn_feature_changed() {
   _pn_step "Then review the tree as it is now." "tandem build recover --feature-review --root $q"
 }
 
-# _pn_feature_unknown ROOT REVIEWER FEATURE: the steps when no valid reply to
-# the feature review's prompt came in time. FEATURE is "unsent" when the
-# prompt's delivery is unknown, so recover types it again, and "open" when it
-# was delivered, so recover cancels it and opens a new review.
+# _pn_feature_unknown ROOT REVIEWER FEATURE [LIMIT]: the steps when no valid
+# reply to the feature review's prompt came in time. FEATURE is "unsent" when
+# the prompt's delivery is unknown, so recover types it again, and "open" when
+# it was delivered, so recover cancels it and opens a new review. With LIMIT,
+# the reviewer hit its usage limit, so there is no reply to read.
 _pn_feature_unknown() {
   local q
   q=$(printf %q "$1")
-  _pn_read_pane "$2" "Read the reviewer pane for its reply to the feature review."
+  [[ -n "${4:-}" ]] || _pn_read_pane "$2" "Read the reviewer pane for its reply to the feature review."
   if [[ "$3" == unsent ]]; then
     _pn_step "Type the feature review prompt again, then wait for the reviewer's reply." "tandem build recover --feature-review --root $q"
   else
