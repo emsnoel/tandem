@@ -200,6 +200,11 @@ func TestBusyInBackgroundReadsClaudeFooter(t *testing.T) {
 		{"codex main", "codex-main.txt", "codex", false, ""},
 		{"copilot main", "copilot-main.txt", "copilot", false, ""},
 		{"agy main", "agy-main-after-turn.txt", "agy", false, ""},
+		// agy 1.5.25, captured live: a command agy moved to the background is
+		// counted in the footer's "1 task(s) · /tasks" while Herdr reports done (#165).
+		{"agy background task", "agy-background-task.txt", "agy", true, "1 task(s)"},
+		// Measured live: once the task ends agy drops the count from the footer.
+		{"agy after its background task ended", "agy-background-task-ended.txt", "agy", false, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			b, err := os.ReadFile(filepath.Join("testdata", "screens", c.file))
@@ -224,6 +229,20 @@ func TestBusyInBackgroundReadsClaudeFooter(t *testing.T) {
 	idle := "⏺ All done.\n────────────────────────────────────\n❯ \n────────────────────────────────────\n  ⏵⏵ auto mode on (shift+tab to cycle)\n"
 	if why, busy := BusyInBackground("claude", idle); busy {
 		t.Errorf("plain idle Claude read as busy: %q", why)
+	}
+	// agy counts no tasks once they end, and a transcript quoting its footer
+	// above the input box is not the footer.
+	agyIdle := "────────────────────\n>\n────────────────────\n? for shortcuts      auto · Gemini 4 Hydrogen · high · 0 task(s) · /tasks\n"
+	if why, busy := BusyInBackground("agy", agyIdle); busy {
+		t.Errorf("agy with 0 tasks read as busy: %q", why)
+	}
+	agyQuoted := "  The footer said auto · Gemini 4 · high · 2 task(s) · /tasks\n" + agyIdle
+	if why, busy := BusyInBackground("agy", agyQuoted); busy {
+		t.Errorf("quoted agy footer in transcript read as busy: %q", why)
+	}
+	agyTwo := strings.Replace(agyIdle, "0 task(s)", "2 task(s)", 1)
+	if why, busy := BusyInBackground("agy", agyTwo); !busy || why != "2 task(s)" {
+		t.Errorf("agy with 2 tasks: busy=%v why=%q", busy, why)
 	}
 	// A transcript quoting the footer above the input box must not trigger it.
 	quoted := "⏺ Footer showed: · 1 shell still running\n" + idle

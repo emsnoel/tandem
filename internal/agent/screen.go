@@ -280,6 +280,24 @@ func BusyInBackground(kind, screen string) (why string, busy bool) {
 	switch kind {
 	case "claude":
 		return claudeBusyInBackground(lines)
+	case "agy":
+		return agyBusyInBackground(lines)
+	}
+	return "", false
+}
+
+// agy's status line ends with a count of background tasks once any has
+// started: "auto · Gemini 4 Hydrogen · high · 1 task(s) · /tasks" (1.5.25).
+// Only a non-zero count matches.
+var agyBgTasks = regexp.MustCompile(`·\s+([1-9]\d*\s+task\(s\))\s+·\s+/tasks\s*$`)
+
+// agyBusyInBackground reads only the status line below agy's last rule, so a
+// transcript quoting it above the input box never counts (#165).
+func agyBusyInBackground(lines []string) (string, bool) {
+	for _, l := range footerLines(lines) {
+		if m := agyBgTasks.FindStringSubmatch(l); m != nil {
+			return m[1], true
+		}
 	}
 	return "", false
 }
@@ -303,7 +321,7 @@ var (
 // last horizontal rule, or the last two non-empty lines if no rule is shown),
 // so a transcript quoting the footer text above the input box never counts.
 func claudeBusyInBackground(lines []string) (string, bool) {
-	footer := claudeFooterLines(lines)
+	footer := footerLines(lines)
 	for _, l := range footer {
 		if m := claudeBgRunning.FindStringSubmatch(l); m != nil {
 			return m[1], true
@@ -318,7 +336,7 @@ func claudeBusyInBackground(lines []string) (string, bool) {
 	return "", false
 }
 
-func claudeFooterLines(lines []string) []string {
+func footerLines(lines []string) []string {
 	for i := len(lines) - 1; i >= 0; i-- {
 		if isRule(lines[i]) {
 			var out []string
