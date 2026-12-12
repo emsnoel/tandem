@@ -28,3 +28,14 @@ builder_prompt_field() {
   [ -n "$helper" ] || return 1
   grep -o -- "--$2 [0-9a-f][0-9a-f]*" "$helper" | head -1 | cut -d' ' -f2
 }
+
+# write_bridge DIR: a stand-in for the relay bridge tandem-pair starts, so
+# tandem-handoff finds one running (#186). Its command line names
+# tandem-bridge, as bin/lib/bridge-lock.sh checks, and it ends within a second
+# of DIR being removed, so no suite leaves it behind.
+write_bridge() {
+  local dir="$1"
+  mkdir -p "$dir"
+  bash -c 'while [ -d "$1" ]; do sleep 1; done' tandem-bridge "$dir" >/dev/null 2>&1 &
+  printf '%s\n' "$!" > "$dir/bridge.pid"
+}

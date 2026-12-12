@@ -24,7 +24,7 @@ git -C "$REPO" init -q
 printf '.tandem-relay/\n' > "$REPO/.gitignore"
 PLAN="$REPO/docs/plans/p.md"
 printf '# Plan\n\n**Goal:** g.\n\n### Task 1: One\n\nDo one.\n' > "$PLAN"
-write_builder "$RELAY"
+write_builder "$RELAY"; write_bridge "$RELAY"
 # A run needs a reviewer pane: the builder never reviews.
 write_reviewer "$RELAY"
 

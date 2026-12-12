@@ -198,6 +198,7 @@ STUB
 printf '#!/usr/bin/env bash\nexit 0\n' > "$TMP/bin/tandem-review"
 chmod +x "$TMP/bin/tandem" "$TMP/bin/tandem-review"
 mkdir -p "$TMP/repo/.tandem-relay/reviews"
+write_bridge "$TMP/repo/.tandem-relay"
 printf '#1 ordering - task 4 deletes h(), task 5 introduces it\n' \
   > "$TMP/repo/.tandem-relay/reviews/20260910-000001-1-1.md"
 # The ruling is recorded into the sidecar, so one must exist.

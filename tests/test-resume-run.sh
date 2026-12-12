@@ -58,7 +58,7 @@ mkrepo() { # mkrepo DIR [ignored]: a repo with a three-task plan, a codex builde
   printf '.tandem-relay/\n' > "$1/.gitignore"
   [ "${2:-}" != ignored ] || printf '/plan.md\n' >> "$1/.gitignore"
   printf '{"check_command":"true","task_input_budget":0,"feature_review":false}\n' > "$1/.tandem.json"
-  write_builder "$1/.tandem-relay"; write_reviewer "$1/.tandem-relay"
+  write_builder "$1/.tandem-relay"; write_reviewer "$1/.tandem-relay"; write_bridge "$1/.tandem-relay"
   printf '# Plan\n\n**Goal:** g.\n\n### Task 1: First\n\nfirst thing\n\n### Task 2: Second\n\nsecond thing\n\n### Task 3: Third\n\nthird thing\n' > "$1/plan.md"
   git -C "$1" add . && git -C "$1" commit -qm plan
 }

@@ -21,6 +21,8 @@ HANDOFF_LIB="${_self%/*}/lib"
 . "$HANDOFF_LIB/handoff-start.sh"
 # shellcheck source=lib/pair-identity.sh
 . "$HANDOFF_LIB/pair-identity.sh"
+# shellcheck source=lib/handoff-bridge.sh
+. "$HANDOFF_LIB/handoff-bridge.sh"
 
 DRY_RUN=0
 CONTINUE=0
@@ -237,6 +239,8 @@ if (( ! DRY_RUN )); then
   rc=0; tandem agent snapshot "$BUILDER_NAME" >/dev/null 2>&1 || rc=$?
   (( rc != 3 )) || socket_unreachable
 fi
+# A herdr restart also stops the relay bridge, which moves the run on (#186).
+require_bridge
 if (( RESUME_LATEST && ! DRY_RUN )); then
   _archive=$(tandem build archive-stopped --root "$ROOT" --plan "$PLAN_ABS" 2>&1) || die "$_archive"
   _archive_id=$(printf '%s\n' "$_archive" | sed -n 's/^{"archived":"\([0-9a-f]*\)"}$/\1/p')
