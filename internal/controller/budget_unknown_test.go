@@ -30,7 +30,7 @@ func (e *cenv) sessionFound(src *fakeUsage, att workflow.Attempt, input int64) {
 	if err != nil || len(jobs) != 1 {
 		e.t.Fatalf("builder jobs %v %v", jobs, err)
 	}
-	if err := e.st.SetBuilderJobSession(ctx, jobs[0].ID, "found-later"); err != nil {
+	if err := e.st.SetJobSession(ctx, jobs[0].ID, "builder", "found-later"); err != nil {
 		e.t.Fatal(err)
 	}
 	src.streams["found-later"] = []rollout.Stream{stream("found-later", "", ev("found-later", 3, input, 0, 1))}

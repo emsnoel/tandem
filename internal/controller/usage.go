@@ -3,14 +3,14 @@ package controller
 // Usage for a run: what its model jobs consumed, with unknown kept apart from
 // zero.
 //
-// The agents' own logs are the evidence. For each builder job the controller
-// reads the logs of its session and everything it spawned, and stores one
-// record per event under a source id that cannot repeat, so rereading counts
-// nothing twice. An unreadable log leaves a marker, so the total says it is
-// partial.
+// The agents' own logs are the evidence. For each builder job, and each review
+// that ran in the reviewer pane, the controller reads the logs of its session
+// and everything it spawned, and stores one record per event under a source id
+// that cannot repeat, so rereading counts nothing twice. An unreadable log
+// leaves a marker, so the total says it is partial.
 //
-// A pane review shares the builder's session, so its tokens are in the
-// builder's figure and no reviewer number is given.
+// The whole-feature review has no job to bind its tokens to, so a report for a
+// run that had one says they are not in it.
 
 import (
 	"context"
@@ -233,11 +233,10 @@ func (c *Controller) UsageReport(ctx context.Context, runID string, records bool
 	for role, parts := range byRole {
 		rep.ByRole[role] = workflow.SumUsage(parts)
 	}
-	if reviewed, err := c.paneReviewed(ctx, run); err != nil {
+	if asked, err := c.featureReviewAsked(ctx, run.ID); err != nil {
 		return UsageReport{}, err
-	} else if reviewed {
-		rep.ByRole["reviewer"] = Usage{Completeness: workflow.UsageUnavailable, InputSemantics: workflow.SemanticsUnknown}
-		rep.Notes = append(rep.Notes, "reviews ran in the reviewer pane "+cfg.ReviewerSession+": their tokens are not in this run figure; a collaboration counts them as reviewer sources of their own")
+	} else if asked {
+		rep.Notes = append(rep.Notes, "the whole-feature review ran in the reviewer pane "+cfg.ReviewerSession+": its tokens are not in this run figure, because it has no job to count them against")
 	}
 	switch {
 	case !sent:
@@ -278,27 +277,20 @@ func usageRole(r state.UsageRow) string {
 	return "builder"
 }
 
-// paneReviewed reports whether any review of the run ran in a pane.
-func (c *Controller) paneReviewed(ctx context.Context, run state.Run) (bool, error) {
-	tasks, err := c.d.State.RunTasks(ctx, run.ID)
+// featureReviewAsked reports whether a whole-feature review prompt reached the
+// reviewer.
+func (c *Controller) featureReviewAsked(ctx context.Context, runID string) (bool, error) {
+	effects, err := c.d.State.RunEffects(ctx, runID)
 	if err != nil {
 		return false, err
 	}
-	for _, t := range tasks {
-		attempts, err := c.d.State.TaskAttempts(ctx, run.ID, t.ID)
-		if err != nil {
-			return false, err
+	for _, e := range effects {
+		if e.Kind != effectFeatureReviewPrompt {
+			continue
 		}
-		for _, a := range attempts {
-			jobs, err := c.d.State.AttemptJobs(ctx, a.ID, "reviewer")
-			if err != nil {
-				return false, err
-			}
-			for _, j := range jobs {
-				if j.RunnerKind == paneRunnerKind {
-					return true, nil
-				}
-			}
+		switch e.State {
+		case "delivering", "acknowledged", "delivery_unknown":
+			return true, nil
 		}
 	}
 	return false, nil

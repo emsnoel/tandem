@@ -39,7 +39,7 @@ func TestASessionLearnedAtSubmissionMakesTheTasksUsageKnown(t *testing.T) {
 	if e.pause() != "running/" || e.reviewerJobs(att) != 1 {
 		t.Fatalf("run is %s with %d reviewer jobs: the task's usage was not found by its late session", e.pause(), e.reviewerJobs(att))
 	}
-	if u := e.total(t); u.Completeness != workflow.UsageComplete || u.Input == nil || *u.Input != 100 {
+	if u := e.builderUsage(t); u.Completeness != workflow.UsageComplete || u.Input == nil || *u.Input != 100 {
 		t.Errorf("usage %+v", u)
 	}
 }
@@ -83,7 +83,7 @@ func TestAGapRecordedBeforeTheSessionWasKnownClearsOnceItIs(t *testing.T) {
 	if e.pause() != "running/" || e.reviewerJobs(att) != 1 {
 		t.Fatalf("run is %s with %d reviewer jobs", e.pause(), e.reviewerJobs(att))
 	}
-	if u := e.total(t); u.Completeness != workflow.UsageComplete || u.Input == nil || *u.Input != 100 {
+	if u := e.builderUsage(t); u.Completeness != workflow.UsageComplete || u.Input == nil || *u.Input != 100 {
 		t.Errorf("usage %+v", u)
 	}
 }
@@ -105,7 +105,18 @@ func TestASessionHerdrNeverLearnsIsFoundByTheTasksNonce(t *testing.T) {
 	if e.pause() != "running/" || e.reviewerJobs(att) != 1 {
 		t.Fatalf("run is %s with %d reviewer jobs", e.pause(), e.reviewerJobs(att))
 	}
-	if u := e.total(t); u.Completeness != workflow.UsageComplete || u.Input == nil || *u.Input != 100 {
+	if u := e.builderUsage(t); u.Completeness != workflow.UsageComplete || u.Input == nil || *u.Input != 100 {
 		t.Errorf("usage %+v", u)
 	}
+}
+
+// builderUsage is the builder's figure, apart from the review the submission
+// started, whose own conversation these tests do not file.
+func (e *cenv) builderUsage(t *testing.T) workflow.Usage {
+	t.Helper()
+	rep, err := e.c.UsageReport(ctx, e.runID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rep.ByRole["builder"]
 }

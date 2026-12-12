@@ -248,10 +248,10 @@ func TestUsageIsAttributedToBuilderAndRepairSeparately(t *testing.T) {
 	if *b.Input != 100 || *b.Output != 5 || *r.Input != 50 || *r.Output != 3 || *rep.Total.Input != 150 || *rep.Total.Output != 8 {
 		t.Errorf("builder %+v repair %+v total %+v", b, r, rep.Total)
 	}
-	// A review that ran in a pane shares the builder's session, so it cannot be
-	// told apart there, and the report says so rather than showing zero.
+	// The review ran in its own conversation, whose log was not filed here, so
+	// the reviewer is unknown rather than zero and never part of the builder's.
 	rv := rep.ByRole["reviewer"]
-	if rv.Completeness != workflow.UsageUnavailable || rv.Input != nil || !strings.Contains(strings.Join(rep.Notes, " "), "pane") {
+	if rv.Completeness != workflow.UsageUnavailable || rv.Input != nil || !strings.Contains(strings.Join(rep.Notes, " "), "review of attempt 1") {
 		t.Errorf("reviewer %+v notes %v", rv, rep.Notes)
 	}
 	if _, has := rep.ByRole["judge"]; has {
@@ -328,8 +328,16 @@ func TestUsageLogNamedByTwoJobsIsCountedOnce(t *testing.T) {
 	if again, err := e.c.CollectUsage(ctx, e.runID); err != nil || *again.Input != 150 {
 		t.Errorf("a second collection: %+v %v", again, err)
 	}
-	if rows, _ := e.st.ListUsage(ctx, e.runID); len(rows) != 2 {
-		t.Errorf("%d rows", len(rows))
+	// The review of task 1 adds its own row: a marker that its log was not found.
+	rows, _ := e.st.ListUsage(ctx, e.runID)
+	builderRows := 0
+	for _, r := range rows {
+		if r.JobKind == "builder" {
+			builderRows++
+		}
+	}
+	if builderRows != 2 {
+		t.Errorf("%d builder rows of %d", builderRows, len(rows))
 	}
 }
 
