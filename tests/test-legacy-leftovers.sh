@@ -51,7 +51,9 @@ mkrepo() { # mkrepo DIR: a committed repo with a plan and a paired relay
 }
 tree() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 shasum -a 256 2>/dev/null); }
 td() { env -u TANDEM_BUILD_ENGINE PATH="$PATHX" REPO="$R" "$@"; }
-handoff() { OUT=$(cd "$R" && td PANE=w1:p1 tandem-handoff "$R/plan.md" "$@" 2>&1); RC=$?; }
+# A hand-off needs the bridge tandem-pair starts; tandem-bridge --once below
+# needs none running, so only a hand-off gets the stand-in.
+handoff() { write_bridge "$R/.tandem-relay"; OUT=$(cd "$R" && td PANE=w1:p1 tandem-handoff "$R/plan.md" "$@" 2>&1); RC=$?; }
 leftover() { mkdir -p "$REC_DIR"; printf '%s' "$1" > "$REC"; touch -t 202601010101 "$REC"; }
 stamp() { stat -f '%m %z' "$REC" 2>/dev/null || stat -c '%Y %s' "$REC"; }
 

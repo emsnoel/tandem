@@ -192,9 +192,14 @@ MSG
     exit 0
   fi
   if (( rc == 23 )); then
-    printf 'tandem-handoff: run %s %s for %s, but its task was not confirmed as sent within %ss. The relay bridge keeps trying and tells you if it fails; `tandem build status --root %s` shows where it is.\n' \
-      "$RUN_ID" "$verb" "$BUILDER_NAME" "$WAIT_S" "$ROOT"
-    exit 0
+    if relay_bridge_running; then
+      printf 'tandem-handoff: run %s %s for %s, but its task was not confirmed as sent within %ss. The relay bridge keeps trying and tells you if it fails; `tandem build status --root %s` shows where it is.\n' \
+        "$RUN_ID" "$verb" "$BUILDER_NAME" "$WAIT_S" "$ROOT"
+      exit 0
+    fi
+    printf 'tandem-handoff: run %s %s for %s, but its task was not confirmed as sent within %ss, and the relay bridge has stopped, so nothing will send it. Run tandem-pair, which starts the bridge again; `tandem build status --root %s` shows where the run is.\n' \
+      "$RUN_ID" "$verb" "$BUILDER_NAME" "$WAIT_S" "$ROOT" >&2
+    exit 1
   fi
   if (( rc != 0 )); then
     printf 'tandem-handoff: could not read run %s: %s\n' "$RUN_ID" "${_werrtxt:-tandem build wait exited $rc}" >&2
