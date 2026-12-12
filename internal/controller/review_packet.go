@@ -63,13 +63,15 @@ type ReviewPacket struct {
 	// context, and is told to judge this packet on its own.
 	WarmPane    bool
 	HandbackDir string
+	// Rules is the project's rules file the review holds the work to.
+	Rules string
 }
 
 // buildReviewPacket gathers a stage's packet from persisted evidence. It fails
 // rather than leave a mandatory part out.
 func (c *Controller) buildReviewPacket(ctx context.Context, run state.Run, cfg runConfig, task state.TaskRow, att workflow.Attempt, jobID, stage string) (ReviewPacket, error) {
 	p := ReviewPacket{Stage: stage, RunID: run.ID, AttemptID: att.ID, JobID: jobID, TaskOrdinal: task.Ordinal, TaskSlug: task.ID,
-		PatchHash: att.PatchHash, TreeHash: att.EndSnapshotHash}
+		PatchHash: att.PatchHash, TreeHash: att.EndSnapshotHash, Rules: cfg.Settings.reviewRules(cfg.Root)}
 	if att.PatchHash == "" || att.EndSnapshotHash == "" {
 		return p, fmt.Errorf("%w: attempt %s has no patch and tree to review", workflow.ErrIncompleteEvidence, att.ID)
 	}
@@ -181,6 +183,7 @@ func renderReviewPacket(p ReviewPacket, protocol int) string {
 	fmt.Fprintf(&b, "== Packet\nstage: %s\nrun: %s\nattempt: %s\njob: %s\n\n", p.Stage, p.RunID, p.AttemptID, p.JobID)
 	fmt.Fprintf(&b, "== Task %d of %d: %s\n\nBrief (exact):\n%s\n\nConstraints (exact):\n%s\n\n", p.TaskOrdinal, p.TaskTotal, p.TaskSlug,
 		noneIfBlank(p.Brief), noneIfBlank(p.Constraints))
+	b.WriteString(rulesLine(p.Rules))
 	b.WriteString("== Dependencies\n")
 	if len(p.Dependencies) == 0 {
 		b.WriteString("none\n")

@@ -115,6 +115,8 @@ type reviewPromptData struct {
 	Patch                         string
 	TaskPaths                     []string
 	WarmPane                      bool
+	// Rules is the project's rules file the review holds the work to.
+	Rules string
 }
 
 // reviewPrompt asks for a structured review. The result names the job, the
@@ -136,6 +138,7 @@ func renderReviewPrompt(p reviewPromptData, requirement string) string {
 	} else {
 		fmt.Fprintf(&b, "Review task %d (%s) for missing or extra work. %s\n\n%s\n\n", p.Task, p.Slug, judgeManualTask, requirement)
 	}
+	b.WriteString(rulesLine(p.Rules))
 	fmt.Fprintf(&b, "Reply with ONE JSON object and nothing else:\n\n")
 	fmt.Fprintf(&b, "{\"schema_version\":1,\"job_id\":%q,\"attempt_id\":%q,\"patch_hash\":%q,\"tree_hash\":%q,\n \"status\":\"passed|changes_requested|failed\",\n \"findings\":[{\"severity\":\"high|medium|low\",\"path\":\"file\",\"disposition\":\"open\",\"message\":\"what is wrong\",\"start_line\":null,\"end_line\":null}]}\n\n",
 		p.Job, p.Attempt, p.PatchHash, p.Tree)

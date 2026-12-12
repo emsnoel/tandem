@@ -76,7 +76,8 @@ tandem's instructions. So a limit smaller than a real task only blocks that task
 
 `prompt_extra` holds instructions for this project only, such as hardware the builder can't
 test on, or deployment rules. Every task prompt of a run carries `prompt_extra` and asks the
-builder to read `conventions_file`. See
+builder to read `conventions_file`. Every review, per task and of the whole feature, asks
+the reviewer to hold the work to `conventions_file` too. See
 [What the task prompt carries](build-engine.md#what-the-task-prompt-carries).
 
 When a key is missing, tandem detects it like this:
