@@ -134,6 +134,26 @@ func TestPreRefusesADurableRunWithTasksLackingEvidenceAndNamesThem(t *testing.T)
 	}
 }
 
+// A run that owes its whole-feature review is not signed off, even with every
+// task's evidence in place (#151). --force still closes it.
+func TestPreRefusesADurableRunThatOwesTheFeatureReview(t *testing.T) {
+	d := durableRun(nil, nil)
+	d.FeatureReviewOwed = true
+	in := Input{BuilderPane: "p2", Status: "idle", HasCheckCommand: true, Durable: d}
+	if v := Pre(in); v.Code != 5 || len(v.Detail) != 1 || v.Detail[0] != "feature-review" {
+		t.Fatalf("want 5 naming the feature review, got %d %v", v.Code, v.Detail)
+	}
+	d2 := durableRun(nil, []string{"check"})
+	d2.FeatureReviewOwed = true
+	if v := Pre(Input{BuilderPane: "p2", Status: "idle", HasCheckCommand: true, Durable: d2}); v.Code != 5 || len(v.Detail) != 2 || v.Detail[1] != "feature-review" {
+		t.Fatalf("a task and the feature review both lacking: got %d %v", v.Code, v.Detail)
+	}
+	in.Force = true
+	if v := Pre(in); v.Code != 0 {
+		t.Fatalf("--force: got %d %v", v.Code, v.Detail)
+	}
+}
+
 func TestPreRefusesADurableRunWithNothingAccepted(t *testing.T) {
 	in := Input{BuilderPane: "p2", Status: "idle", HasCheckCommand: true, Durable: durableRun([]string{"acceptance"}, []string{"acceptance"})}
 	if v := Pre(in); v.Code != 4 {

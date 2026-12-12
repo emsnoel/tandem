@@ -31,14 +31,43 @@ MSG
   exit 4
 }
 
+# refuse_feature_review: gate 2, every task is signed off but the run still
+# owes the review of the whole feature it asks for (#151).
+refuse_feature_review() {
+  cat >&2 <<MSG
+tandem-unpair: run $DURABLE_ID has not had a clean review of the whole feature; nothing was closed.
+
+  Every task is signed off, but the run asks for a review of everything it
+  built, and none has passed. See where it is:
+
+    tandem build status --root $MB_ROOT
+
+  Let the review finish. If it cannot end clean, finish the run with your reason:
+
+    tandem build accept --root $MB_ROOT --feature-review --because "why"
+
+  Or close anyway with --force, which keeps the run's state.
+MSG
+  exit 5
+}
+
 # refuse_unsigned: gate 2, work not signed off. $detail lists it.
 refuse_unsigned() {
   if [[ -n "$DURABLE_ID" ]]; then
-    printf 'tandem-unpair: run %s has tasks without the evidence to sign them off; nothing was closed.\n\n' "$DURABLE_ID" >&2
-    # Each detail line is a task id, then what it lacks.
+    # Each detail line is a task id, then what it lacks. A line that is only
+    # "feature-review" says the run still owes its whole-feature review.
+    _owed=0 _tasks=""
     while read -r _task _lacks; do
-      [[ -n "$_task" ]] && printf '    %s  lacks: %s\n' "$_task" "$_lacks" >&2
+      case "$_task" in
+        "") ;;
+        feature-review) _owed=1 ;;
+        *) _tasks+="    $_task  lacks: $_lacks"$'\n' ;;
+      esac
     done <<<"$detail"
+    (( _owed )) && [[ -z "$_tasks" ]] && refuse_feature_review
+    printf 'tandem-unpair: run %s has tasks without the evidence to sign them off; nothing was closed.\n\n' "$DURABLE_ID" >&2
+    printf '%s' "$_tasks" >&2
+    (( _owed )) && printf '    and the review of the whole feature has not passed\n' >&2
     cat >&2 <<MSG
 
   A task is signed off when it is accepted with a passed check and a recorded
