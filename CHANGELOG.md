@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.22.3](https://github.com/emsnoel/tandem/compare/v0.22.2...v0.22.3) (2026-12-12)
+
+
+### Bug Fixes
+
+* catch a builder or reviewer that is gone or lost its model ([a4d7000](https://github.com/emsnoel/tandem/commit/a4d700053a7018ff6b42029112cbf9614475d2c0))
+* check the herdr socket again before a handoff archives or starts ([d402750](https://github.com/emsnoel/tandem/commit/d4027501f174c5995a21f3d339119531e45aab36))
+* give the reviewer a fresh chat per review and no sub-agents ([97489d8](https://github.com/emsnoel/tandem/commit/97489d85a4878b18e74d1ff45a48aaffae0b39af)), closes [#130](https://github.com/emsnoel/tandem/issues/130)
+* keep the user's own agy allow rules in an auto launch ([c7b6586](https://github.com/emsnoel/tandem/commit/c7b65863bfdf8c2e89ebdff6d66094786e0fc312)), closes [#127](https://github.com/emsnoel/tandem/issues/127)
+* never adopt an unnamed pane labeled as the reviewer ([1888986](https://github.com/emsnoel/tandem/commit/1888986b2cfa09cb337bec18cee4e9181809ace3))
+* say how to recover when the herdr server went away mid-dispatch ([a6186cf](https://github.com/emsnoel/tandem/commit/a6186cfa2a7cee1178b07f4478ee21b2a80e7a7e))
+* send no stop message to a builder that holds no task ([ef3abf4](https://github.com/emsnoel/tandem/commit/ef3abf4255453fbfe866aeb6c9d4597eee6af1e2))
+* show a paused or running build run in tandem-status ([b4939d5](https://github.com/emsnoel/tandem/commit/b4939d587d8313298ab1441105b4f82875316af7))
+* tell a paused run's archive refusal to stop the run first ([a2612a9](https://github.com/emsnoel/tandem/commit/a2612a90a9aea367685f3f82ff03dc9ace916886))
+
 ## [0.22.2](https://github.com/emsnoel/tandem/compare/v0.22.1...v0.22.2) (2026-12-08)
 
 
