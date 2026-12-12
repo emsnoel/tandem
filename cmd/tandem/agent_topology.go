@@ -111,18 +111,19 @@ func refuseNonPlanner(what, kind string) int {
 func cmdAgentAdoptable(args []string) int {
 	fs := flag.NewFlagSet("agent adoptable", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	exclude := fs.String("exclude-pane", "", "the planner's pane, never adopted")
+	var exclude stringList
+	fs.Var(&exclude, "exclude-pane", "a pane never adopted: the planner's, and the one tandem-pair runs in (repeatable)")
 	tab := fs.String("tab", "", "adopt only from this tab")
 	kind := fs.String("kind", "", "adopt only an agent of this kind")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *exclude == "" {
-		fmt.Fprintln(os.Stderr, "usage: tandem agent adoptable --exclude-pane PANE [--tab TAB] [--kind KIND]")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || len(exclude) == 0 {
+		fmt.Fprintln(os.Stderr, "usage: tandem agent adoptable --exclude-pane PANE... [--tab TAB] [--kind KIND]")
 		return exitcode.Usage
 	}
 	agents, rc := listAgents()
 	if rc != exitcode.OK {
 		return rc
 	}
-	for _, a := range herdr.Unnamed(agents, *exclude, *tab) {
+	for _, a := range herdr.Unnamed(agents, exclude, *tab) {
 		if agent.FirstUnsupported(a.Kind) != "" {
 			writeFields(os.Stdout, a.PaneID, a.Kind)
 			return exitcode.NarrowingRefused
@@ -134,7 +135,7 @@ func cmdAgentAdoptable(args []string) int {
 	for i := range agents {
 		agents[i].Label = labels[agents[i].PaneID]
 	}
-	if a := herdr.Adoptable(agents, *exclude, *tab, *kind); a != nil {
+	if a := herdr.Adoptable(agents, exclude, *tab, *kind); a != nil {
 		writeFields(os.Stdout, a.PaneID, a.Kind)
 	}
 	return exitcode.OK

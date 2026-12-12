@@ -44,6 +44,14 @@ nchk "--builder codex does not adopt a claude agent"  "adopting the running"
 run_pair env FAKE_TAB=t1 FAKE_KIND=codex -- --builder codex
 chk  "--builder codex adopts a codex agent beside the planner" "adopting the running codex agent"
 
+echo "--- the pane tandem-pair runs in is never adopted (#185) ---"
+# Run from a shell pane with --planner-pane, the doctor starts agy in the
+# caller's pane, and Herdr briefly lists an unnamed agy agent there.
+run_pair env FAKE_TAB=t1 FAKE_KIND=agy HERDR_PANE_ID=p9 -- --planner-pane p1
+nchk "does not adopt the caller's own pane"        "adopting the running"
+run_pair env FAKE_TAB=t1 FAKE_KIND=agy HERDR_PANE_ID=p1 -- --planner-pane p1
+chk  "still adopts that agent from the planner's pane" "adopting the running agy agent"
+
 echo "--- a builder launch has no network scope ---"
 mkdir -p "$TMP/judgebin"
 cat > "$TMP/judgebin/codex" <<STUB

@@ -42,9 +42,12 @@ find_builder() {
 
   # Adopt the single unnamed agent in the planner's tab, whatever its kind, so a
   # config change does not start a second one. --builder KIND narrows it. The
-  # planner may still be unnamed, so exclude it by pane id.
+  # planner may still be unnamed, so exclude it by pane id. So is the pane this
+  # runs in: the doctor starts agy there, and Herdr can list it for a moment (#185).
   rc=0
-  tandem agent adoptable --exclude-pane "$PLANNER_PANE" ${PLANNER_TAB:+--tab "$PLANNER_TAB"} \
+  _exclude=(--exclude-pane "$PLANNER_PANE")
+  [[ -n "${HERDR_PANE_ID:-}" && "$HERDR_PANE_ID" != "$PLANNER_PANE" ]] && _exclude+=(--exclude-pane "$HERDR_PANE_ID")
+  tandem agent adoptable "${_exclude[@]}" ${PLANNER_TAB:+--tab "$PLANNER_TAB"} \
     ${OV_BUILDER_KIND:+--kind "$OV_BUILDER_KIND"} >"$FIELDS" 2>/dev/null || rc=$?
   (( rc == 0 || rc == 20 )) || die "could not list agents to look for one to adopt."
   { IFS= read -r -d '' BUILDER_PANE; IFS= read -r -d '' ADOPTED_KIND; } < "$FIELDS" || true
