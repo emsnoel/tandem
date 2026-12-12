@@ -64,16 +64,20 @@ func (s *Store) SettleBuilderJobs(ctx context.Context, runID string, stopped boo
 	return tx.commit(ctx)
 }
 
-// SetBuilderJobSession records the conversation a builder job ran in, once
-// known. A fresh Codex pane has no session at send time, so the controller
-// reads it at submission. A session already recorded is kept.
-func (s *Store) SetBuilderJobSession(ctx context.Context, jobID, session string) error {
+// SetJobSession records the conversation a builder or reviewer job ran in,
+// once known. A fresh Codex pane has no session at send time, so the
+// controller reads a builder's at submission, and a pane review's the first
+// time its usage is read. A session already recorded is kept.
+func (s *Store) SetJobSession(ctx context.Context, jobID, kind, session string) error {
 	if s.readOnly {
 		return fmt.Errorf("%w: the store is open read-only", workflow.ErrUnsupported)
 	}
 	if session == "" {
 		return fmt.Errorf("%w: no session to record for job %s", workflow.ErrInvalidTransition, jobID)
 	}
-	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET session_id=? WHERE id=? AND kind='builder' AND COALESCE(session_id,'')=''`, session, jobID)
+	if kind != "builder" && kind != "reviewer" {
+		return fmt.Errorf("%w: a %s job has no session", workflow.ErrInvalidTransition, kind)
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET session_id=? WHERE id=? AND kind=? AND COALESCE(session_id,'')=''`, session, jobID, kind)
 	return err
 }

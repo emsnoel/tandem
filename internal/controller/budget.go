@@ -49,6 +49,12 @@ func (c *Controller) budgetDecision(ctx context.Context, run state.Run, cfg runC
 	if len(sentTasks) > 0 {
 		var taskParts, allParts []Usage
 		for _, r := range rows {
+			// A budget limits the builder's work. A review's tokens are
+			// reported (#182) but not held against it, so a review whose log
+			// cannot be read never pauses the run.
+			if r.JobKind == "reviewer" {
+				continue
+			}
 			allParts = append(allParts, r.Usage)
 			if r.TaskID == taskID {
 				taskParts = append(taskParts, r.Usage)

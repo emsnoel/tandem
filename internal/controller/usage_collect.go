@@ -24,8 +24,9 @@ func usageSource(parts ...string) string {
 	return hex.EncodeToString(h.Sum(nil)[:16])
 }
 
-// collectUsage reads and stores usage for every builder job that was sent. It
-// reports notes about gaps and which tasks have had a job sent.
+// collectUsage reads and stores usage for every builder job that was sent and
+// every review that ran in the reviewer pane. It reports notes about gaps and
+// which tasks have had a job sent.
 func (c *Controller) collectUsage(ctx context.Context, run state.Run, cfg runConfig) (notes []string, sent map[string]bool, err error) {
 	sent = map[string]bool{}
 	created, err := c.d.State.RunCreatedMS(ctx, run.ID)
@@ -66,12 +67,23 @@ func (c *Controller) collectUsage(ctx context.Context, run state.Run, cfg runCon
 				return nil, nil, err
 			}
 			for _, job := range jobs {
-				n, err := c.collectJob(ctx, cfg, att, job, eff, from, to)
+				session := c.sessionOfEffect(ctx, eff)
+				if session == "" {
+					session = job.SessionID
+				}
+				src := jobLog{kind: cfg.BuilderKind, session: session, label: fmt.Sprintf("attempt %d", att.Ordinal),
+					missing: "the transport reported no session for this job, so its log cannot be found"}
+				n, err := c.collectJob(ctx, src, att, job, from, to)
 				if err != nil {
 					return nil, nil, err
 				}
 				notes = append(notes, n...)
 			}
+			n, err := c.collectReviews(ctx, cfg, att, effects, from, to)
+			if err != nil {
+				return nil, nil, err
+			}
+			notes = append(notes, n...)
 		}
 	}
 	return notes, sent, nil
@@ -120,38 +132,42 @@ func (c *Controller) recordBuilderSession(ctx context.Context, cfg runConfig, en
 	if session == "" {
 		return nil
 	}
-	return c.d.State.SetBuilderJobSession(ctx, env.JobID, session)
+	return c.d.State.SetJobSession(ctx, env.JobID, "builder", session)
 }
 
-func (c *Controller) collectJob(ctx context.Context, cfg runConfig, att workflow.Attempt, job workflow.Job, eff workflow.Effect, from, to time.Time) ([]string, error) {
+// jobLog is where one job's tokens are logged: the agent kind that wrote the
+// log, the conversation, the label its notes start with, and the note for a
+// job with no conversation.
+type jobLog struct {
+	kind, session, label, missing string
+}
+
+func (c *Controller) collectJob(ctx context.Context, src jobLog, att workflow.Attempt, job workflow.Job, from, to time.Time) ([]string, error) {
 	var notes []string
 	put := func(source, model string, u Usage, clears ...string) error {
 		err := c.d.State.PutUsage(ctx, state.UsageRecord{ID: derive("usage", source), AttemptID: att.ID, JobID: job.ID, SourceID: source, Model: model, Usage: u}, clears...)
 		if errors.Is(err, state.ErrUsageSourceTaken) {
 			// Another job's session names this log. Counting it again would
 			// double the figures and refusing the report would hide all the rest.
-			notes = append(notes, fmt.Sprintf("attempt %d: a log line is already counted for another job (%v); not counted again", att.Ordinal, err))
+			notes = append(notes, fmt.Sprintf("%s: a log line is already counted for another job (%v); not counted again", src.label, err))
 			return nil
 		}
 		return err
 	}
 	gap := func(kind, session, why string) error {
-		notes = append(notes, fmt.Sprintf("attempt %d, session %s: %s", att.Ordinal, orNone(session), why))
+		notes = append(notes, fmt.Sprintf("%s, session %s: %s", src.label, orNone(session), why))
 		u := Usage{Completeness: workflow.UsageUnavailable, InputSemantics: workflow.SemanticsUnknown}
 		return put(usageSource(kind, job.ID, session), "unknown", u)
 	}
-	session := c.sessionOfEffect(ctx, eff)
+	session := src.session
 	if session == "" {
-		session = job.SessionID
-	}
-	if session == "" {
-		return notes, gap("unavailable", "", "the transport reported no session for this job, so its log cannot be found")
+		return notes, gap("unavailable", "", src.missing)
 	}
 	var streams []rollout.Stream
 	if c.d.UsageSource == nil {
 		return notes, gap("unavailable", session, "no usage source is configured")
 	}
-	streams, err := c.d.UsageSource.Collect(ctx, cfg.BuilderKind, session, from, to)
+	streams, err := c.d.UsageSource.Collect(ctx, src.kind, session, from, to)
 	switch {
 	case errors.Is(err, workflow.ErrUnsupported):
 		return notes, gap("unavailable", session, err.Error())

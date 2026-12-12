@@ -54,6 +54,10 @@ Samples:
 `state status` says whether a store exists, its schema, the current run and why it is
 paused. `build status` lists tasks and attempts with their implementation, check and
 review states. `build usage` prints null for what is unknown. Unknown usage is never zero.
+It reports the builder, repair and reviewer roles apart. Each review in the reviewer pane
+is read from its own conversation. The whole-feature review has no job to count against,
+so its tokens are left out and a note says so. Task and run budgets count the builder and
+repair roles only, so a review whose log cannot be read never pauses a run.
 
 ## An unknown delivery
 
