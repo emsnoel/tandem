@@ -119,6 +119,8 @@ It also carries the project's settings and any ruling, which count toward that l
 
 - `conventions_file`: the builder is asked to read it in full before it starts, unless the
   builder's CLI loads that file itself (Codex loads `AGENTS.md`, Claude Code `CLAUDE.md`).
+  Each review asks the reviewer to hold the work to the same file, decided by the reviewer's
+  own CLI, so a Codex reviewer is still asked for `CLAUDE.md` when the builder is Claude.
 - A `--because` ruling: the objection it overrules, then the ruling, which outranks the plan.
 - `prompt_extra`: last, before the acknowledge and hand-back instructions.
 

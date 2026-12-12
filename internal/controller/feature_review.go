@@ -89,7 +89,7 @@ func (c *Controller) featurePromptHash(ctx context.Context, cfg runConfig, fr st
 	data.Carried = cfg.FeatureBaseCarried
 	data.Resumed = len(cfg.FeatureBaseCarried) > 0
 	if cfg.Settings != nil {
-		data.Conventions = cfg.Settings.Conventions
+		data.Conventions = cfg.Settings.ReviewConventions
 	}
 	return c.put(ctx, featureReviewPrompt(data))
 }

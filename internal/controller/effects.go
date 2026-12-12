@@ -168,7 +168,7 @@ func (c *Controller) reviewPromptText(ctx context.Context, run state.Run, cfg ru
 		return "", err
 	}
 	p := reviewPromptData{Task: task.Ordinal, Slug: task.ID, Job: jobID, Attempt: att.ID,
-		PatchHash: att.PatchHash, Tree: att.EndSnapshotHash, Patch: text, WarmPane: true}
+		PatchHash: att.PatchHash, Tree: att.EndSnapshotHash, Patch: text, WarmPane: true, Rules: cfg.Settings.reviewRules(cfg.Root)}
 	emptyPatch := strings.TrimSpace(text) == ""
 	var spec workflow.TaskSpec
 	if parentID != "" || emptyPatch {
