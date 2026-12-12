@@ -113,7 +113,7 @@ func TestPickPlannerSkipsOtherPairsWorkers(t *testing.T) {
 
 func TestAdoptableSingleUnnamed(t *testing.T) {
 	agents := []Agent{ag("w1:p1", "claude", "planner", "t1"), ag("w1:p2", "codex", "-", "t1")}
-	if a := Adoptable(agents, "w1:p1", "t1", ""); a == nil || a.PaneID != "w1:p2" || a.Kind != "codex" {
+	if a := Adoptable(agents, []string{"w1:p1"}, "t1", ""); a == nil || a.PaneID != "w1:p2" || a.Kind != "codex" {
 		t.Fatalf("got %+v", a)
 	}
 }
@@ -122,44 +122,56 @@ func TestAdoptableSingleUnnamed(t *testing.T) {
 func TestAdoptableNullAndEmptyNameBothUnnamed(t *testing.T) {
 	for _, name := range []string{"-", ""} {
 		agents := []Agent{ag("w1:p2", "codex", name, "t1")}
-		if a := Adoptable(agents, "w1:p1", "t1", ""); a == nil {
+		if a := Adoptable(agents, []string{"w1:p1"}, "t1", ""); a == nil {
 			t.Errorf("name %q: not adoptable", name)
 		}
 	}
-	if a := Adoptable([]Agent{ag("w1:p2", "codex", "bob", "t1")}, "w1:p1", "t1", ""); a != nil {
+	if a := Adoptable([]Agent{ag("w1:p2", "codex", "bob", "t1")}, []string{"w1:p1"}, "t1", ""); a != nil {
 		t.Errorf("a named agent was adoptable: %+v", a)
 	}
 }
 
 func TestAdoptableSkipsExcludedPane(t *testing.T) {
-	if a := Adoptable([]Agent{ag("w1:p1", "claude", "", "t1")}, "w1:p1", "t1", ""); a != nil {
+	if a := Adoptable([]Agent{ag("w1:p1", "claude", "", "t1")}, []string{"w1:p1"}, "t1", ""); a != nil {
 		t.Fatalf("got %+v", a)
+	}
+}
+
+// The pane tandem-pair runs in is never adopted, even when Herdr sees an agent
+// there for a moment: the doctor starts agy in it (#185).
+func TestAdoptableSkipsEveryExcludedPane(t *testing.T) {
+	agents := []Agent{ag("w1:p1", "claude", "planner", "t1"), ag("w1:p2", "agy", "", "t1")}
+	if a := Adoptable(agents, []string{"w1:p1", "w1:p2"}, "t1", ""); a != nil {
+		t.Fatalf("the caller's own pane was adopted: %+v", a)
+	}
+	if n := len(Unnamed(agents, []string{"w1:p1", "w1:p2"}, "t1")); n != 0 {
+		t.Fatalf("%d unnamed agents outside the excluded panes", n)
 	}
 }
 
 // Review focus 3: an agent or a planner with no tab matches any tab.
 func TestAdoptableTabRules(t *testing.T) {
-	if a := Adoptable([]Agent{ag("w1:p2", "codex", "", "t2")}, "w1:p1", "t1", ""); a != nil {
+	if a := Adoptable([]Agent{ag("w1:p2", "codex", "", "t2")}, []string{"w1:p1"}, "t1", ""); a != nil {
 		t.Errorf("other tab adopted: %+v", a)
 	}
-	if a := Adoptable([]Agent{ag("w1:p2", "codex", "", "")}, "w1:p1", "t1", ""); a == nil {
+	if a := Adoptable([]Agent{ag("w1:p2", "codex", "", "")}, []string{"w1:p1"}, "t1", ""); a == nil {
 		t.Error("agent with no tab not adopted")
 	}
-	if a := Adoptable([]Agent{ag("w1:p2", "codex", "", "t2")}, "w1:p1", "", ""); a == nil {
+	if a := Adoptable([]Agent{ag("w1:p2", "codex", "", "t2")}, []string{"w1:p1"}, "", ""); a == nil {
 		t.Error("planner with no tab did not adopt from another tab")
 	}
 }
 
 func TestAdoptableKindFilter(t *testing.T) {
 	agents := []Agent{ag("w1:p2", "codex", "", "t1"), ag("w1:p3", "claude", "", "t1")}
-	if a := Adoptable(agents, "w1:p1", "t1", "claude"); a == nil || a.PaneID != "w1:p3" {
+	if a := Adoptable(agents, []string{"w1:p1"}, "t1", "claude"); a == nil || a.PaneID != "w1:p3" {
 		t.Fatalf("got %+v", a)
 	}
 }
 
 func TestAdoptableNoneWhenTwo(t *testing.T) {
 	agents := []Agent{ag("w1:p2", "codex", "", "t1"), ag("w1:p3", "claude", "", "t1")}
-	if a := Adoptable(agents, "w1:p1", "t1", ""); a != nil {
+	if a := Adoptable(agents, []string{"w1:p1"}, "t1", ""); a != nil {
 		t.Fatalf("got %+v", a)
 	}
 }
@@ -209,18 +221,18 @@ func TestAdoptableSkipsAPaneLabeledAsAnotherRole(t *testing.T) {
 		return a
 	}
 	for _, label := range []string{"reviewer (codex)", "reviewer · feat-x (codex)", "planner (claude)"} {
-		if a := Adoptable([]Agent{labeled("w1:p2", label)}, "w1:p1", "t1", ""); a != nil {
+		if a := Adoptable([]Agent{labeled("w1:p2", label)}, []string{"w1:p1"}, "t1", ""); a != nil {
 			t.Errorf("a pane labeled %q was adoptable", label)
 		}
 	}
 	for _, label := range []string{"", "builder (codex)", "builder · feat-x (codex)", "reviewers' notes"} {
-		if a := Adoptable([]Agent{labeled("w1:p2", label)}, "w1:p1", "t1", ""); a == nil {
+		if a := Adoptable([]Agent{labeled("w1:p2", label)}, []string{"w1:p1"}, "t1", ""); a == nil {
 			t.Errorf("a pane labeled %q was not adoptable", label)
 		}
 	}
 	// The labeled reviewer does not count against the one unnamed builder.
 	agents := []Agent{labeled("w1:p2", "reviewer (codex)"), labeled("w1:p3", "builder (codex)")}
-	if a := Adoptable(agents, "w1:p1", "t1", ""); a == nil || a.PaneID != "w1:p3" {
+	if a := Adoptable(agents, []string{"w1:p1"}, "t1", ""); a == nil || a.PaneID != "w1:p3" {
 		t.Errorf("got %+v, want the builder pane", a)
 	}
 }

@@ -67,12 +67,12 @@ func isPairWorker(a Agent) bool {
 	return false
 }
 
-// Unnamed returns the unnamed agents beside the planner: not in excludePane, and
+// Unnamed returns the unnamed agents beside the planner: in no excluded pane, and
 // in tab (when either side has no tab, any tab matches).
-func Unnamed(agents []Agent, excludePane, tab string) []Agent {
+func Unnamed(agents []Agent, exclude []string, tab string) []Agent {
 	var out []Agent
 	for _, a := range agents {
-		if a.PaneID == excludePane || (a.Name != nil && *a.Name != "") {
+		if slices.Contains(exclude, a.PaneID) || (a.Name != nil && *a.Name != "") {
 			continue
 		}
 		if tab != "" && a.TabID != "" && a.TabID != tab {
@@ -87,9 +87,9 @@ func Unnamed(agents []Agent, excludePane, tab string) []Agent {
 // builder: one of Unnamed, of kind when kind is set, and not labeled as a
 // reviewer or a planner. It returns nil for none or several, so a config change
 // never starts a second builder beside a running one.
-func Adoptable(agents []Agent, excludePane, tab, kind string) *Agent {
+func Adoptable(agents []Agent, exclude []string, tab, kind string) *Agent {
 	var found *Agent
-	for _, a := range Unnamed(agents, excludePane, tab) {
+	for _, a := range Unnamed(agents, exclude, tab) {
 		if kind != "" && a.Kind != kind {
 			continue
 		}
