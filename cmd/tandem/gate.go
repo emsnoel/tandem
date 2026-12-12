@@ -236,7 +236,7 @@ func durableTeardownEvidence(relay string) (*gate.DurableRun, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := &gate.DurableRun{RunID: ev.RunID, State: ev.State}
+	out := &gate.DurableRun{RunID: ev.RunID, State: ev.State, FeatureReviewOwed: ev.FeatureReviewOwed}
 	for _, t := range ev.Tasks {
 		out.Tasks = append(out.Tasks, gate.DurableTask{ID: t.ID, Unmet: t.Unmet})
 	}

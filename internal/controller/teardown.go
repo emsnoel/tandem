@@ -21,13 +21,16 @@ type RunEvidence struct {
 	RunID string         `json:"run_id"`
 	State string         `json:"state"`
 	Tasks []TaskEvidence `json:"tasks"`
+	// FeatureReviewOwed says the run asks for the whole-feature review and has
+	// none that passed or was waived (#151).
+	FeatureReviewOwed bool `json:"feature_review_owed,omitempty"`
 }
 
 // TeardownEvidence reads, for every task of the run, whether an attempt was
 // accepted and whether that attempt's check and review (or their waivers) still
 // hold for its final tree. It applies the same rule acceptance does, so a task
-// without evidence is reported as lacking its check and review. It writes
-// nothing.
+// without evidence is reported as lacking its check and review. It also says
+// whether the run still owes its whole-feature review. It writes nothing.
 func (c *Controller) TeardownEvidence(ctx context.Context, runID string) (RunEvidence, error) {
 	run, cfg, err := c.load(ctx, runID)
 	if err != nil {
@@ -55,6 +58,9 @@ func (c *Controller) TeardownEvidence(ctx context.Context, runID string) (RunEvi
 			te.Unmet = workflow.Unmet(att, f)
 		}
 		ev.Tasks = append(ev.Tasks, te)
+	}
+	if ev.FeatureReviewOwed, err = c.wantsFeatureReview(ctx, run, cfg); err != nil {
+		return RunEvidence{}, err
 	}
 	return ev, nil
 }

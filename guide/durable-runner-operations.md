@@ -504,7 +504,9 @@ planner. `tandem build reconcile` hands back a fix made by hand. See
 accepted with a passed check and a recorded review for its final tree, or a waiver of either.
 It does not read handback reports, which a run never writes, and it lists any in the relay
 as not part of the run. A task that lacks evidence is named with
-what it lacks (exit 5), and a run with nothing accepted exits 4. The check command still runs.
+what it lacks (exit 5), and a run with nothing accepted exits 4. A run that asks for the
+feature review also exits 5 until that review passes or is waived with
+`tandem build accept --feature-review --because`. The check command still runs.
 Then it stops the run, waits for it to settle, archives it and removes the pane, the bridge
 and the relay. If the run does not settle, or an open job or
 delivery blocks the archive, nothing is closed or deleted. `--force` closes anyway and

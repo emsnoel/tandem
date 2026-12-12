@@ -40,6 +40,9 @@ type Input struct {
 type DurableRun struct {
 	RunID, State string
 	Tasks        []DurableTask
+	// FeatureReviewOwed says the run asks for the whole-feature review and
+	// has none that passed or was waived.
+	FeatureReviewOwed bool
 }
 
 // DurableTask names what one task lacks: "acceptance" when no attempt was
@@ -107,6 +110,9 @@ func preDurable(d *DurableRun) Verdict {
 	}
 	if accepted == 0 {
 		return Verdict{Code: 4}
+	}
+	if d.FeatureReviewOwed {
+		lacking = append(lacking, "feature-review")
 	}
 	if len(lacking) != 0 {
 		return Verdict{Code: 5, Detail: lacking}
