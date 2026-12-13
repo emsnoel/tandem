@@ -1,13 +1,12 @@
 # tandem
 
-tandem runs two coding agents side by side in [Herdr](https://herdr.dev). Claude Code plans,
-and the builder can be any supported agent CLI: `codex`, `claude`, `copilot` or `agy`.
-Each repository declares the builder's model, effort and autonomy. A third pane, the
-reviewer, checks every plan and every task on its own model, so the builder never reviews
-its own work.
+tandem runs a planner, a builder and a reviewer in separate [Herdr](https://herdr.dev)
+panes. Each can be any supported agent CLI: `codex`, `claude`, `copilot` or `agy`.
+You work out a plan with the planner. The builder implements one task at a time, and
+the reviewer checks the plan, each task and, by default, the whole feature.
 
-Either agent can ask the other a question, and nobody has to copy the answer across. Both
-agents work in the same checkout on one branch, so there are no worktrees to merge back.
+The planner and builder can ask each other questions without you copying answers
+between panes. They share one checkout and branch, so there are no worktrees to merge back.
 
 tandem works in any repository. It detects what it needs, such as the plans folder and the
 check command, or reads it from that repo's `.tandem.json`.
@@ -35,43 +34,47 @@ uninstalling and the full list of requirements.
 
 ## Quickstart
 
-Open a Claude Code pane inside Herdr, in the repo you want to work on, and run:
+In a Herdr shell at the root of your repository, run `tandem-init` once. Check the
+plans folder and check command in the generated `.tandem.json`. Add a reviewer to
+the existing settings, for example `"reviewer": { "kind": "codex" }`.
+
+Start your planner in that shell. This example uses Claude Code. For a Codex planner,
+use [`tandem codex`](guide/configuration.md#per-project-configuration) so its sandbox
+can reach Herdr.
 
 ```bash
-tandem-init     # writes .tandem.json with the plans folder, check command and conventions file
+tandem planner claude
 ```
 
-Add a reviewer to `.tandem.json`. Reviews and builds refuse to start without one:
-
-```json
-{ "reviewer": { "kind": "codex" } }
-```
-
-Start the pair, write a plan into the plans folder, and hand it over:
+Ask the planner to run these commands in the repo.
 
 ```bash
-tandem doctor     # lists anything that would stop the pair, with the fix for each
-tandem-pair       # names this pane "planner" and starts the builder and reviewer panes
-tandem-review     # the reviewer checks the newest plan
-tandem-handoff    # once the review passes, the builder starts task 1
+tandem doctor     # check setup and resolve any failures
+tandem-pair       # start or reuse the builder, reviewer and relay bridge
 ```
 
-The builder works on one task at a time, each in a fresh conversation. tandem sends the
-next task when the last one passes its check. Either agent can ask the other a question:
+Write a [plan](guide/reviews.md#plans) with the planner. Substitute its path below
+and wait for a clean verdict before handing it over.
 
 ```bash
-tandem-ask builder "how far through the plan are you?"
+tandem-review docs/plans/my-feature.md
+tandem-handoff docs/plans/my-feature.md
 ```
 
-When the build ends, the planner gets one report. Read it, then close the pair:
+Each task starts in a fresh conversation. tandem runs the project's check and gets
+a review before moving on. If the run pauses, the planner gets a note with next steps.
 
 ```bash
-tandem-unpair --verified <id>    # the report message gives the id
+tandem-status                 # check the pair and any active run
+tandem-pause-note --root .    # see why a paused run stopped
 ```
 
-`tandem-unpair` refuses until you sign off the work and the project's check passes. Every
-refusal prints the command that fixes it. [guide/walkthrough.md](guide/walkthrough.md)
-goes through the same steps in detail.
+After the last task, the reviewer [checks the whole feature](guide/durable-runner-operations.md#the-feature-review)
+by default. Once the run finishes, inspect the changes and run `tandem-unpair`.
+It checks the stored task results and runs the project check again before closing
+the pair. Only standalone handback reports need `--verified ID`.
+
+See the [walkthrough](guide/walkthrough.md) for a complete example.
 
 ## Commands
 
@@ -80,14 +83,14 @@ goes through the same steps in detail.
 | `tandem-init` | Writes `.tandem.json` and adds tandem's local folders to git's exclude file |
 | `tandem-pair` | Starts the builder, the reviewer and the relay bridge, or reuses running ones. Safe to run again |
 | `tandem-status` | Prints the pair's state. Changes nothing |
-| `tandem-pause-note` | Says what stopped a paused build run and what to do. Changes nothing |
+| `tandem-pause-note --root DIR` | Says what stopped a paused build run and what to do. Changes nothing |
 | `tandem-review` | Asks the reviewer to review a plan |
 | `tandem-handoff` | Sends a reviewed plan to the builder |
 | `tandem-ask` | Asks the other agent a question and prints the reply |
 | `tandem-unpair` | Runs the check, then closes the builder and reviewer panes |
 
 `tandem pair` and `tandem-pair` do the same thing. Run `tandem` on its own to list every
-command. [guide/commands.md](guide/commands.md) describes all thirteen commands and their flags.
+command. [guide/commands.md](guide/commands.md) covers the scripts and built-in commands.
 
 ## Guides
 

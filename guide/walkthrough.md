@@ -6,16 +6,23 @@ This page follows one feature, "add rate limiting", from setup to closing the pa
 
 ```bash
 cd ~/projects/my-app
-tandem-init            # writes .tandem.json from detected or declared settings
-tandem-pair            # names this pane "planner", starts or adopts a Codex
-                       # pane named "builder" and the declared "reviewer", and
-                       # starts the relay bridge
-herdr agent list       # check that all three names appear
+tandem-init
+```
+
+Check the generated `.tandem.json` and add a [reviewer](configuration.md#per-project-configuration)
+to its existing settings, for example `"reviewer": { "kind": "codex" }`.
+Start a planner in the same Herdr shell with `tandem planner claude` or another
+supported kind. From the planner, run the following commands.
+
+```bash
+tandem doctor
+tandem-pair
+herdr agent list       # check that the planner, builder and reviewer appear
 ```
 
 **Point the builder at the repo if your planner pane isn't already in it.** `tandem-pair`
 takes the builder's working folder from the planner agent's own working folder. That is
-where Claude Code is running, which may not be where you just ran `cd`. So:
+where your planner is running, which may not be where you just ran `cd`. So:
 
 ```bash
 tandem-pair --cwd ~/projects/my-app
@@ -40,15 +47,13 @@ folder, for example `docs/plans/2026-08-29-rate-limiting.md`.
 questions between agents, not the thinking. `tandem-handoff` only picks a file.
 
 The build does depend on the plan's format, though: task headings, tasks that leave the
-check passing, and optional metadata lines. The `tandem-plan` skill gives a Claude Code or
-Copilot planner those rules when it starts to write a plan, and
+check passing, and optional metadata lines. The `tandem-plan` skill gives the planner those rules when it starts to write a plan, and
 [Plans and reviews](reviews.md#plans) lists them.
 
 ## 3. The reviewer checks the plan
 
 ```bash
-tandem-review                          # the most recently reviewed plan, or else the newest, as tandem-handoff picks
-tandem-review docs/plans/specific.md   # or name one
+tandem-review docs/plans/2026-08-29-rate-limiting.md
 ```
 
 The reviewer pane reads the plan and the code it touches, and tests what it can actually
@@ -76,40 +81,33 @@ when tandem reuses a review, what voids one, and how to overrule one.
 ## 4. Hand the plan over
 
 ```bash
-tandem-handoff --dry-run    # shows the launch prompt without sending it
-tandem-handoff              # sends it, for the most recently reviewed plan
-tandem-handoff docs/plans/2026-08-29-rate-limiting.md    # or name the plan
+tandem-handoff --dry-run docs/plans/2026-08-29-rate-limiting.md
+tandem-handoff docs/plans/2026-08-29-rate-limiting.md
 ```
+
+The dry run checks the review gate and shows whether a run would start or continue.
+It sends nothing and does not validate a resume.
 
 The builder gets one task at a time, each in a fresh conversation, and tandem sends the
 next task itself. See [Per-task builds](builds.md#per-task-builds).
 
-**Name the plan when it matters.** With no review on record, tandem falls back to the
+**Name the plan when it matters.** Both commands default to the most recently
+reviewed plan. With no review on record, tandem falls back to the
 newest plan, meaning the file with the newest modification time. That isn't the time
 someone wrote it, because a fresh clone or checkout stamps every file at once. In one real
 repo, 20 of 55 plans had the same modification time, so tandem picked between 20 files by
 filename.
 
-**tandem already checks delivery.** After typing, `tandem agent prompt --as` waits up to 8
-seconds on Herdr's event stream for the builder to start working. If it never does,
-`tandem-handoff` fails with exit 7. That is how tandem catches a prompt swallowed by a
-native dialog Herdr can't see. You don't need `--wait` for that check. Use `--wait` when
-you want to block until the builder settles, and see the state it settled in.
+**Check delivery before retrying.** By default, `tandem-handoff` waits up to 120 seconds
+for confirmation that the task was sent or the run left the running state. If the wait
+times out, the command can exit successfully while the bridge keeps trying. Check the
+existing run before sending anything else.
 
-**A turn that ends at once is not a delivery either.** Once the pane starts working,
-`tandem agent prompt --as` watches it for 8 more seconds. A turn still running then counts
-as delivered. For a turn that settles sooner, tandem reads the conversation's own log:
-
-- If the token total grew, the model ran and the turn was just short. A Codex reviewer once
-  finished a correct review in 5 seconds.
-- If it didn't grow, no model call happened. A model the CLI rejects, an expired login or a
-  used-up quota looks like this. `tandem-review` and `tandem-handoff` then exit 8 and print
-  the pane's last 20 lines.
-
-If tandem can't read the log, it counts the turn as delivered and prints a note. Wrongly
-blocking real work costs more than a late warning, and a durable run that really did fail
-pauses later, and the bridge says so. The cost of this check is that a successful send
-returns up to 8 seconds later.
+```bash
+tandem-status
+tandem build status --root . --json
+tandem-pause-note --root .    # if paused
+```
 
 [Builds](builds.md) covers the fresh conversation each task gets, what stops a build, and
 how to carry on. [Optional Jev features](jev.md) covers staffing advice.
@@ -171,63 +169,47 @@ and `HERDR_ASK_TIMEOUT_SECONDS` changes the default.
 
 ## 7. The builder hands back, and the planner closes the pair
 
-In a build, the builder hands back each task with `tandem-handback --task N`, and tandem
-writes the one report the planner gets when the build ends (see
-[Per-task builds](builds.md#per-task-builds)). The rest of this section is about that
-report, and about a plain handback, which a builder can still send at any time:
+The builder hands each task back to the controller. After the last task passes,
+the reviewer checks the combined changes by default. If the run pauses with
+`feature_review`, the accepted tasks stay accepted. Append fix tasks to the plan,
+get a clean review, then resume.
 
 ```bash
-tandem-handback --plan docs/plans/2026-08-29-rate-limiting.md --report report.md
+tandem-review docs/plans/2026-08-29-rate-limiting.md
+tandem-handoff --resume docs/plans/2026-08-29-rate-limiting.md
 ```
 
-**The report is a file, and tandem sends the planner its path.** A report is long, and the
-terminal collapses long output, which is also why answers are files. The report lands in
-`.tandem-relay/reports/<id>.md`.
-
-**The handback doesn't wait for a verdict.** Checking work is slow: reading a diff, running
-the tests. A builder that waited would hit its timeout partway through, and report a
-failure for a handback that actually arrived. So the handback only delivers. The builder
-goes idle and stays available.
-
-**It does check delivery.** `agent prompt` returning 0 doesn't prove delivery. Herdr can't
-see native dialogs, and an agent at one reports `idle` while the dialog swallows the input.
-So when the planner was idle before, `tandem-handback` confirms the planner actually woke
-up. If it didn't, the handback exits 7 with the report path. `tandem-handoff` does the same
-check in the other direction.
-
-The planner wakes with the report path and has two choices. If the work is wrong,
-`tandem-ask builder "..."` sends it back while the builder still has the context. If it is
-right:
+See [The feature review](durable-runner-operations.md#the-feature-review) for
+other ways to resolve findings. Once the run finishes, inspect the changes and
+close the pair from the planner.
 
 ```bash
-tandem-unpair --verified 20260829-141233-8821-19044    # the handback message gives the id
-tandem-unpair --dry-run --verified <id>                # or see what that would do first
+tandem-unpair --dry-run
+tandem-unpair
 ```
 
-**Nothing closes the pane by itself**, neither the builder nor the bridge. Closing a pane
-deletes its scrollback, so it is always a deliberate step.
+A durable run stores its own evidence. It writes no handback report and ignores
+unrelated reports in the relay during sign-off. For a standalone handback outside
+a run, the builder sends a report with `tandem-handback --plan FILE --report FILE`.
+Read it and run `tandem-unpair --verified ID` using the ID in the message.
+Repeat `--verified` for each report.
 
-**tandem enforces "verified".** `idle` can mean three things: never started, handed back
-but not read yet, or handed back and checked. Only the last one may be closed. So
-`tandem-unpair` refuses unless every gate passes:
+Closing a pane deletes its scrollback. By default, tandem checks the following
+conditions before closing the builder and reviewer.
 
 | Gate | Refuses when | Exit |
 | ---- | ------------ | ---- |
-| not mid-write   | the builder is `working` or `blocked`      | 9 |
-| work exists     | the builder has never handed back          | 4 |
-| signed off      | a handback has no `--verified`             | 5 |
-| check available | the repo has no `check_command`            | 6 |
-| check passes    | `check_command` exits non-zero             | 7 |
+| not mid-write | the builder or reviewer is working or blocked | 9 |
+| work exists | no task was accepted, or outside a run there is no handback | 4 |
+| signed off | a task lacks acceptance, a passing check or a recorded review for its final tree (or applicable waivers), or a standalone report lacks sign-off | 5 |
+| check available | the repo has no `check_command` | 6 |
+| check passes | `check_command` exits non-zero | 7 |
 | check still applies | a handback arrived, the tree changed, or the builder woke up while the check ran | 8 |
 
 In gate 8, "the tree changed" means the whole working tree by default. A repo can limit it
 to the paths its `check_command` actually tests, with `check_paths` in `.tandem.json` (see
 [Per-project configuration](configuration.md#per-project-configuration)). Then an unrelated
 change elsewhere in a large repo no longer causes a false "stale" refusal.
-
-The planner's word covers the first three gates. The check is the only real evidence, which
-is why `tandem-unpair` runs it instead of trusting a claim. It runs before anything closes,
-so a failing check leaves the pair as it was.
 
 The last gate stops tandem from reusing a passing check that is out of date. A real test
 run takes minutes, and the session is live the whole time. The builder can hand back again,
@@ -239,15 +221,6 @@ gate.
 
 `--force` overrides every gate, and `--skip-checks` overrides only the last two.
 `--keep-relay` keeps the reports and their sign-off markers.
-
-**A durable run is signed off on its own evidence.** It writes no handback report, so
-gates 4 and 5 read the run from the state home instead of `reports/`. Gate 4 refuses when
-no task was accepted. Gate 5 refuses, naming each task and what it is missing, unless every
-task was accepted with a passed check and a recorded review for its final tree. A waiver
-from `tandem build accept --waive` can stand in for either. You don't need `--verified`.
-tandem lists any reports in the relay as not part of the run,
-and doesn't gate on them. The other gates apply as before: not mid-write, the check, and
-nothing changed while it ran.
 
 **A run you stopped and archived skips gates 4 and 5.** After `tandem build stop`,
 `tandem state recover` and `tandem state archive`, the relay holds no active run, only the
@@ -267,17 +240,16 @@ closing the pair.
 
 ## 8. Check the loop on a new repo
 
+Run these checks while the pair is open, after a plan has passed review.
+
 ```bash
 herdr config check                 # checks config.toml
-tandem-handoff --dry-run           # finding the plan and showing the prompt should be instant
+tandem-handoff --dry-run           # check the plan and review gate without starting a run
 tandem-ask planner "test"          # run from the builder pane, to check the relay both ways
 ```
 
-If the second command is slow, something in the prompt is running instead of just being
-displayed. See `guide/design.md`.
-
-**`--dry-run` works on every command that touches another agent:** `tandem-pair`,
-`tandem-handoff`, `tandem-ask`, `tandem-handback` and `tandem-unpair`. `tandem-project`
+The `--dry-run` flag works with `tandem-pair`, `tandem-review`, `tandem-handoff`,
+`tandem-ask`, `tandem-handback` and `tandem-unpair`. `tandem-project`
 doesn't need it, because it only prints JSON, and `tandem-bridge` has `--once` instead.
 `tandem-init` has no dry run, and it does write: it creates `.tandem.json` and adds lines to
 `.git/info/exclude`. It won't overwrite an existing manifest without `--force`, but read what it

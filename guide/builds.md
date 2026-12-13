@@ -32,7 +32,10 @@ A controller sends each task, runs the check and records the review. See
    it sends a repair: a new attempt of the same task, with the end of the check's log or the
    open findings. A task gets 3 attempts in all. The run pauses `check_failed` or
    `repairs_exhausted` only after the last one.
-6. tandem wakes the planner once, when the run finishes or pauses. The planner signs the run
+6. After the last accepted task, the reviewer checks the combined changes by default.
+   Findings pause the run with `feature_review`. See [The feature review](durable-runner-operations.md#the-feature-review)
+   for how to add fix tasks, resume or record a decision to accept the work.
+7. tandem wakes the planner once, when the run finishes or pauses. The planner signs the run
    off on its stored evidence with `tandem-unpair`.
 
 The builder never reviews, so a run needs a reviewer pane. `tandem-handoff` refuses without
@@ -40,15 +43,18 @@ one, and says how to pair one.
 
 ## What stops a build
 
-The planner gets a note that says what stopped, why and what to run next. See
+Run `tandem-status` to see whether a build is running, stopping or paused.
+For a pause, `tandem-pause-note --root .` at the repo root repeats the instructions
+sent to the planner. See
 [When a run stops](build-engine.md#when-a-run-stops).
 
 `task_input_budget` in `.tandem.json` sets each task's limit, and defaults to 3,000,000
 input tokens. 0 turns it off. The most expensive task of that 8-task build, replayed in a
 fresh conversation, came to 1.65M. So the default leaves room for a big task, and still stops
 a missed reset or a runaway task long before a usage window runs out. tandem measures it
-from the session logs of Codex, Claude and Copilot. agy usage can't be read yet. When usage can't be read, a configured
-budget pauses the run.
+from the session logs of Codex, Claude and Copilot. When the builder or reviewer is a kind with no usage
+reader, such as agy, the run starts without a budget. If a budget is active and a
+usage reading fails, the run pauses.
 
 The limit counts fresh input in full and a cache read as a tenth of a token, because a cache
 read costs about a tenth as much. A task that re-reads 8.89M cached tokens and adds 0.26M
@@ -156,14 +162,14 @@ reset.
 tandem treats a builder that Herdr reports as `done`, a finished turn nobody has looked at
 yet, as settled, the same as `idle`. Treating it as busy let a build carry its review on
 2026-09-26 (F20 in `guide/design.md`). `--dry-run` reports what the reset would do.
-`tandem-review` resets the reviewer pane the same way, under the same rules, before every
-review.
+The reviewer starts a fresh conversation for each plan, task and whole-feature review.
+When tandem launches Codex as the reviewer, it disables skill instructions and limits
+the session to one agent thread.
 
 ## Waiting
 
-The review prompt tells the reviewer to wait for a subagent in a single call, with the longest
-timeout its wait tool accepts, and to run long commands in one blocking call. The task prompt
-gives the builder the same rule. When the project has a check command, it also tells the builder
+The task prompt tells the builder to wait for a long command or subagent in one blocking
+call with the longest timeout its tool accepts. When the project has a check command, it also tells the builder
 not to run the full check itself unless the task needs its output, because tandem runs the check
 after the handback.
 
