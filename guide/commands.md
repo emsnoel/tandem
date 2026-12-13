@@ -39,6 +39,33 @@ those paths, so they skip the extra hop.
 | `tandem-project`         | Prints the project's resolved settings as JSON |
 | `tandem-init`            | Writes `.tandem.json` and adds the relay mailbox and the question history folder to git's exclude file (`.git/info/exclude`) |
 
+## Choosing a pair
+
+The tandem-pair skill asks before reusing your last successful pairing across
+repositories. You can change just the reviewer, select a new combination or cancel.
+To change planners, start `tandem planner KIND` in a Herdr shell and invoke the
+skill there. An existing pane keeps its running model and effort.
+
+`tandem config pairing` prints JSON with the detected planner, installed CLIs,
+resolved settings, last pairing and reusable builder and reviewer arguments.
+Pass the same role flags as `tandem doctor` to preview an alternative. An installed
+CLI still needs its Herdr integration and a working login.
+
+```bash
+tandem config pairing
+tandem config pairing --builder codex --reviewer claude
+tandem-pair --builder codex --reviewer claude
+```
+
+The shell command stays noninteractive. It uses the usual flags and configuration
+and never applies history automatically. A successful three-pane pairing saves
+kinds and configured model and effort preferences in `last-pairing.json` in
+[tandem's state home](durable-runner-operations.md#where-things-live).
+These preferences describe the requested settings. A running pane may already
+have different settings. Permissions, approvals and autonomy stay under the
+current configuration. Dry runs and failed launches leave history alone.
+Delete that file to forget the pairing.
+
 `tandem-pair` also takes these flags for a single pairing:
 
 - `--planner-pane ID` selects the planner when several agents could plan.

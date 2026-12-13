@@ -24,6 +24,7 @@ refuse_unsupported_pane() {
 # Sets BUILDER_PANE, and BUILDER_ADOPT=1 and ADOPTED_KIND for an unnamed agent
 # to adopt.
 find_builder() {
+  PAIRED_BUILDER="$BUILDER_KIND"
   BUILDER_PANE=""; BUILDER_ADOPT=0; ADOPTED_KIND=""; rc=0
   _snap=$(tandem agent snapshot "$BUILDER_NAME" 2>/dev/null) || rc=$?
   # The planner's own pane may hold the name until it is renamed next.
@@ -32,8 +33,8 @@ find_builder() {
   fi
   if (( rc == 0 )); then
     IFS=$'\t' read -r BUILDER_PANE _ _ <<<"$_snap"
-    _running=$(tandem agent kind "$BUILDER_NAME" 2>/dev/null) || _running=""
-    refuse_unsupported_pane builder "$BUILDER_PANE" "$_running"
+    PAIRED_BUILDER=$(tandem agent kind "$BUILDER_NAME" 2>/dev/null) || PAIRED_BUILDER=""
+    refuse_unsupported_pane builder "$BUILDER_PANE" "$PAIRED_BUILDER"
     _cwd=${_snap#*$'\t'}
     refuse_foreign_pane builder "$BUILDER_NAME" "$BUILDER_PANE" "${_cwd%%$'\t'*}"
     return 0
@@ -58,6 +59,7 @@ find_builder() {
   _cwd=${_snap#*$'\t'}
   refuse_foreign_pane builder "" "$BUILDER_PANE" "${_cwd%%$'\t'*}"
   BUILDER_ADOPT=1
+  PAIRED_BUILDER="$ADOPTED_KIND"
 }
 
 # close_created_pane PANE: close a pane tandem-pair just split when starting

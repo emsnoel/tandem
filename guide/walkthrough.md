@@ -2,21 +2,20 @@
 
 This page follows one feature, "add rate limiting", from setup to closing the pair.
 
-## 1. One-time setup in the target repo
+## 1. Choose the agents in the target repo
 
 ```bash
 cd ~/projects/my-app
-tandem-init
+tandem planner claude
 ```
 
-Check the generated `.tandem.json` and add a [reviewer](configuration.md#per-project-configuration)
-to its existing settings, for example `"reviewer": { "kind": "codex" }`.
-Start a planner in the same Herdr shell with `tandem planner claude` or another
-supported kind. From the planner, run the following commands.
+In the planner, invoke the tandem-pair skill. Confirm the last pairing or select
+another combination. For this example, keep Claude as planner, choose Codex to
+build and Claude to review. The equivalent direct command runs doctor first.
 
 ```bash
-tandem doctor
-tandem-pair
+tandem-pair --builder codex --reviewer claude
+tandem-project         # check the detected plans directory and check command
 herdr agent list       # check that the planner, builder and reviewer appear
 ```
 
@@ -25,7 +24,7 @@ takes the builder's working folder from the planner agent's own working folder. 
 where your planner is running, which may not be where you just ran `cd`. So:
 
 ```bash
-tandem-pair --cwd ~/projects/my-app
+tandem-pair --cwd ~/projects/my-app --builder codex --reviewer claude
 ```
 
 If you get this wrong, the builder starts outside the repo. Its conventions file is

@@ -39,13 +39,7 @@ func cmdDoctor(args []string) int {
 	stateHome := fs.String("state-home", os.Getenv("TANDEM_STATE_HOME"), "state home, replacing the default base directory")
 	cwd := fs.String("cwd", ".", "folder the agents will start in; the repo is its git toplevel")
 	var flags doctor.RoleFlags
-	fs.StringVar(&flags.Builder.Kind, "builder", "", "builder kind, as tandem-pair --builder")
-	fs.StringVar(&flags.Builder.Model, "builder-model", "", "builder model")
-	fs.StringVar(&flags.Builder.Effort, "builder-effort", "", "builder effort")
-	fs.StringVar(&flags.Builder.Autonomy, "builder-autonomy", "", "builder autonomy")
-	fs.StringVar(&flags.Reviewer.Kind, "reviewer", "", "reviewer kind, as tandem-pair --reviewer")
-	fs.StringVar(&flags.Reviewer.Model, "reviewer-model", "", "reviewer model")
-	fs.StringVar(&flags.Reviewer.Effort, "reviewer-effort", "", "reviewer effort")
+	bindPairFlags(fs, &flags)
 	if err := fs.Parse(args); err != nil {
 		return exitcode.Usage
 	}
@@ -179,4 +173,14 @@ func tilde(p string) string {
 		return "~" + p[len(home):]
 	}
 	return p
+}
+
+func bindPairFlags(fs *flag.FlagSet, flags *doctor.RoleFlags) {
+	fs.StringVar(&flags.Builder.Kind, "builder", "", "builder kind, as tandem-pair --builder")
+	fs.StringVar(&flags.Builder.Model, "builder-model", "", "builder model")
+	fs.StringVar(&flags.Builder.Effort, "builder-effort", "", "builder effort")
+	fs.StringVar(&flags.Builder.Autonomy, "builder-autonomy", "", "builder autonomy")
+	fs.StringVar(&flags.Reviewer.Kind, "reviewer", "", "reviewer kind, as tandem-pair --reviewer")
+	fs.StringVar(&flags.Reviewer.Model, "reviewer-model", "", "reviewer model")
+	fs.StringVar(&flags.Reviewer.Effort, "reviewer-effort", "", "reviewer effort")
 }

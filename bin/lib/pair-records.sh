@@ -107,6 +107,7 @@ record_reviewer() {
 # A sandboxed agent that cannot reach the Herdr socket queues its questions in
 # the mailbox, and this unsandboxed watcher delivers them.
 start_bridge() {
+  BRIDGE_FAILED=0
   if (( ! DRY_RUN )); then
     MAILBOX=$(tandem paths relay --root "$MB_ROOT") \
       || die "the installed tandem is behind these commands (no 'tandem paths'); re-run install.sh."
@@ -176,6 +177,7 @@ start_bridge() {
       elif [[ "$_bpid" != "$_launched" ]] && bridge_alive "$_bpid"; then
         info "relay bridge already running (pid $_bpid)."
       else
+        BRIDGE_FAILED=1
         info "WARNING relay bridge failed to start; see $MAILBOX/bridge.log"
       fi
     fi

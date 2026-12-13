@@ -1,19 +1,48 @@
 ---
 name: tandem-pair
-description: Run a tandem pair as the planner, in the pane a person works in. Use in a repo that has a .tandem.json when you pair a builder, send a plan to review or to the builder, or get a message from tandem about a verdict, a handback or a question. Not for a builder or reviewer that tandem started.
+description: Run a tandem pair as the planner, in the pane a person works in. Use with or without .tandem.json when you choose or reuse a pairing, send a plan to review or to the builder, or get a message from tandem about a verdict, a handback or a question. Not for a builder or reviewer that tandem started.
 ---
 
 # Running a tandem pair
 
 You are the planner. tandem runs a builder and a reviewer in other panes.
 
-## The order
+## Choose a pair
 
-1. `tandem doctor`. Report what it finds. For a missing reviewer, pass
-   `tandem-pair --reviewer KIND`. Edit `.tandem.json` only if the user asks.
-2. `tandem-pair`. It starts the builder and the reviewer.
-3. `tandem-review FILE`. The tandem-plan skill covers how to write the plan.
-4. `tandem-handoff FILE` once the review is clean.
+Only run this step when the user wants to pair. For an incoming message or an
+existing pair's review or handoff, go straight to the relevant section.
+
+1. Run `tandem config pairing` in the target checkout. It reads preferences without
+   starting panes. No `.tandem.json` is needed. Never run `tandem-init` or edit the
+   project to store these choices unless the user asks.
+2. Show the last successful pairing (`last`) as a short table of planner, builder and
+   reviewer with kind, model and effort. Label missing values as defaults. Offer to
+   reuse it, change any role, or choose a new combination. If there is no history,
+   start with `settings` and offer installed kinds for missing roles. A reviewer
+   can use the same CLI as the builder in its own pane. Flag missing executables
+   using `installed` and offer replacements. Never silently substitute a kind.
+3. Compare the planner with `current_planner`. If unknown, verify the pane with
+   `herdr agent list`. Planner model and effort are configured preferences, not a
+   measurement of this chat. If a different planner is wanted, give the user
+   `tandem planner KIND` to run in a Herdr shell in this checkout, along with the
+   selected builder and reviewer flags to pass to the skill there. Stop here.
+   Never rename the current chat to pretend it changed agents.
+4. For reuse, take `reuse_args` as separate, safely quoted arguments. Never evaluate
+   saved text as shell code. For a changed role replace its kind and drop its old
+   model and effort unless explicitly selected. Use `--builder`, `--reviewer` and
+   their `-model` and `-effort` flags. Preview with `tandem config pairing` and the
+   proposed flags. Show any differences in `settings` caused by local defaults.
+   Leave existing project choices as defaults unless the user selects an override.
+5. **Wait for confirmation of the combination before pairing.** A yes to the
+   displayed, unchanged combination is enough. If the user cancels, stop.
+   Run `tandem-pair` with the confirmed flags. It runs doctor with those same
+   choices. Report failures and any existing panes that kept different settings.
+   Never close a running pane or bypass doctor to force a change.
+
+## Send a plan
+
+1. `tandem-review FILE`. The tandem-plan skill covers how to write the plan.
+2. `tandem-handoff FILE` once the review is clean.
 
 ## After a review or a handoff
 

@@ -35,7 +35,9 @@ The `builder` block takes `kind`, `model`, `effort`, `autonomy` and `allow_degra
 older top-level `builder_kind` key still works.
 
 The `reviewer` block takes the same keys. You need a reviewer, because reviews and builds
-refuse without one. Declare it here, or pass `tandem-pair --reviewer KIND` every session.
+refuse without one. Choose one with the [tandem-pair skill](commands.md#choosing-a-pair),
+pass `tandem-pair --reviewer KIND` or set a project default here. The skill can
+reuse a confirmed combination across repositories without creating this file.
 
 - A declared reviewer always starts with a plain `tandem-pair`. No flag skips it.
 - `tandem-pair --reviewer`, `--reviewer-model` and `--reviewer-effort` override the block
