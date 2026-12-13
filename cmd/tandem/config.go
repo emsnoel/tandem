@@ -78,8 +78,11 @@ func loadResolved(fs *flag.FlagSet, args []string) (loaded, int) {
 
 func cmdConfig(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: tandem config <resolve|approve-kind|record-builder|check-command|feature-review|project|builder|check-kinds|write-manifest> ...")
+		fmt.Fprintln(os.Stderr, "usage: tandem config <pairing|resolve|approve-kind|record-builder|check-command|feature-review|project|builder|check-kinds|write-manifest> ...")
 		return exitcode.Usage
+	}
+	if args[0] == "pairing" {
+		return cmdPairing(args[1:])
 	}
 	if args[0] == "approve-kind" {
 		return cmdApprove(args[1:])
@@ -106,7 +109,7 @@ func cmdConfig(args []string) int {
 		return cmdConfigWriteManifest(args[1:])
 	}
 	if args[0] != "resolve" {
-		fmt.Fprintln(os.Stderr, "usage: tandem config <resolve|approve-kind|record-builder|check-command|feature-review|project|builder|check-kinds|write-manifest> ...")
+		fmt.Fprintln(os.Stderr, "usage: tandem config <pairing|resolve|approve-kind|record-builder|check-command|feature-review|project|builder|check-kinds|write-manifest> ...")
 		return exitcode.Usage
 	}
 	fs := flag.NewFlagSet("config resolve", flag.ContinueOnError)

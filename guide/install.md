@@ -16,9 +16,9 @@ This installs the latest release. You need `curl`, `tar` and `shasum` (or
 5. It links the `tandem-plan` and `tandem-pair` skills into `~/.claude/skills`,
    `~/.copilot/skills`, `~/.gemini/config/skills` (agy) and `~/.codex/skills`, for each of
    those CLIs that has a home folder. `tandem-plan` tells
-   a planner how to write a plan that tandem can review and build. `tandem-pair` tells it
-   the order of the pair commands, to end its turn instead of polling, and to leave a
-   pane's dialog to you. A skill of either name that you wrote is kept.
+   a planner how to write a plan that tandem can review and build. `tandem-pair` asks
+   you to confirm or change the last pairing and guides the planner through review
+   and handoff. A skill of either name that you wrote is kept.
 
 The installer replaces nothing until the download passes its checksum and the new binary
 runs. If an upgrade fails, the old version keeps working.
@@ -41,10 +41,10 @@ parts you want. The commands work without any of those settings. They only add
 keybindings, notifications, and the role and activity rows in the sidebar. Set `HERDR_CONFIG_PATH` if you
 keep the config somewhere else.
 
-Then check your setup from the repo you want to pair in:
+Check your setup from the target repo. Use your chosen agent kinds in this example.
 
 ```bash
-tandem doctor
+tandem doctor --builder codex --reviewer claude
 ```
 
 It lists anything that would stop a pairing, such as a missing Herdr integration or agent
@@ -101,10 +101,8 @@ explains how a release is made.
 
 The builder no longer reviews anything. Four things change:
 
-- Every repository needs a reviewer before its next review. Add a `reviewer` block to
-  `.tandem.json` (see [Per-project configuration](configuration.md#per-project-configuration)),
-  or pass `tandem-pair --reviewer KIND` every session. tandem's own `.tandem.json` declares a
-  Codex reviewer.
+- Choose a reviewer in the [tandem-pair skill](commands.md#choosing-a-pair), pass
+  `tandem-pair --reviewer KIND` or set a [project default](configuration.md#per-project-configuration).
 - `tandem-review --builder` and `tandem-verdict --role builder` are gone. Both refuse and
   say why.
 - Reviews written before the upgrade don't clear plans. The builder wrote them, so the gate

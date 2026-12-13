@@ -1,6 +1,6 @@
 ---
 name: tandem-plan
-description: Write an implementation plan that tandem can review and build. Use when writing or editing a plan in a repo that has a .tandem.json, before running tandem-review or tandem-handoff.
+description: Write an implementation plan that tandem can review and build. Use when writing or editing a plan for tandem, with or without .tandem.json, before running tandem-review or tandem-handoff.
 ---
 
 # Writing a plan for tandem

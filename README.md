@@ -34,11 +34,8 @@ uninstalling and the full list of requirements.
 
 ## Quickstart
 
-In a Herdr shell at the root of your repository, run `tandem-init` once. Check the
-plans folder and check command in the generated `.tandem.json`. Add a reviewer to
-the existing settings, for example `"reviewer": { "kind": "codex" }`.
-
-Start your planner in that shell. This example uses Claude Code. For a Codex planner,
+Start a planner in a Herdr shell at the root of your repository. Pairing works
+without a `.tandem.json` file. This example uses Claude Code. For a Codex planner,
 use [`tandem codex`](guide/configuration.md#per-project-configuration) so its sandbox
 can reach Herdr.
 
@@ -46,12 +43,19 @@ can reach Herdr.
 tandem planner claude
 ```
 
-Ask the planner to run these commands in the repo.
+Invoke the **tandem-pair skill** in your planner. On first use, choose a builder
+and reviewer from the installed agents. Next time, even in a different repository,
+the skill offers to reuse the [last successful pairing](guide/commands.md#choosing-a-pair).
+Confirm it or change any role before the panes start.
+
+To pair directly without the skill, give the planner an explicit combination.
 
 ```bash
-tandem doctor     # check setup and resolve any failures
-tandem-pair       # start or reuse the builder, reviewer and relay bridge
+tandem-pair --builder codex --reviewer claude
 ```
+
+Use `tandem-project` to inspect the detected plans folder and check command.
+Run `tandem-init` if you want to save project settings in `.tandem.json`.
 
 Write a [plan](guide/reviews.md#plans) with the planner. Substitute its path below
 and wait for a clean verdict before handing it over.

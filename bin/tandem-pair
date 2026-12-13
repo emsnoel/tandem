@@ -47,8 +47,7 @@ usage() {
   cat <<'USAGE'
 usage: tandem-pair [--dry-run] [--direction right|down] [--planner-pane ID]
 
-Names the planner agent "planner": the Claude Code or Copilot agent you run this
-from. Starts or adopts the configured builder in a
+Names the calling agent "planner". Starts or adopts the builder in a
 pane beside it and the configured reviewer below the builder, and labels each
 pane for the Herdr sidebar.
 
@@ -74,9 +73,9 @@ pane for the Herdr sidebar.
   --reviewer-model M  model for the reviewer (overrides .tandem.json)
   --reviewer-effort E effort for the reviewer (overrides .tandem.json)
 
-The reviewer is started when .tandem.json has a "reviewer" block
-with a kind, or --reviewer is given. With neither, the pair is made without
-one and review and build will refuse until one is configured.
+No project file is needed. Pass --reviewer KIND or configure a reviewer
+in .tandem.json. Doctor requires one. A ready pair saves its choices for
+the tandem-pair skill. Inspect them with tandem config pairing.
 USAGE
 }
 
@@ -165,15 +164,16 @@ done
 # still run, because the machine can change between the two. A dry run checks
 # too: doctor writes nothing. --problems prints only failures and warnings, and
 # nothing when every check passes.
+role_args=()
+[[ -n "$OV_BUILDER_KIND" ]]     && role_args+=(--builder "$OV_BUILDER_KIND")
+[[ -n "$OV_BUILDER_MODEL" ]]    && role_args+=(--builder-model "$OV_BUILDER_MODEL")
+[[ -n "$OV_BUILDER_EFFORT" ]]   && role_args+=(--builder-effort "$OV_BUILDER_EFFORT")
+[[ -n "$OV_BUILDER_AUTONOMY" ]] && role_args+=(--builder-autonomy "$OV_BUILDER_AUTONOMY")
+[[ -n "$OV_REVIEWER_KIND" ]]    && role_args+=(--reviewer "$OV_REVIEWER_KIND")
+[[ -n "$OV_REVIEWER_MODEL" ]]   && role_args+=(--reviewer-model "$OV_REVIEWER_MODEL")
+[[ -n "$OV_REVIEWER_EFFORT" ]]  && role_args+=(--reviewer-effort "$OV_REVIEWER_EFFORT")
 if (( ! SKIP_DOCTOR )); then
-  doctor_args=(--problems --cwd "$SPLIT_CWD")
-  [[ -n "$OV_BUILDER_KIND" ]]     && doctor_args+=(--builder "$OV_BUILDER_KIND")
-  [[ -n "$OV_BUILDER_MODEL" ]]    && doctor_args+=(--builder-model "$OV_BUILDER_MODEL")
-  [[ -n "$OV_BUILDER_EFFORT" ]]   && doctor_args+=(--builder-effort "$OV_BUILDER_EFFORT")
-  [[ -n "$OV_BUILDER_AUTONOMY" ]] && doctor_args+=(--builder-autonomy "$OV_BUILDER_AUTONOMY")
-  [[ -n "$OV_REVIEWER_KIND" ]]    && doctor_args+=(--reviewer "$OV_REVIEWER_KIND")
-  [[ -n "$OV_REVIEWER_MODEL" ]]   && doctor_args+=(--reviewer-model "$OV_REVIEWER_MODEL")
-  [[ -n "$OV_REVIEWER_EFFORT" ]]  && doctor_args+=(--reviewer-effort "$OV_REVIEWER_EFFORT")
+  doctor_args=(--problems --cwd "$SPLIT_CWD" ${role_args[@]+"${role_args[@]}"})
   doctor_rc=0
   doctor_out=$(tandem doctor "${doctor_args[@]}" 2>&1) || doctor_rc=$?
   # Exit 2 is a usage error, which these flags never cause on a current binary:
@@ -244,6 +244,12 @@ if (( ! DRY_RUN )); then
       printf '\ntandem-pair: the pair is not ready. Run tandem-pair again once each pane is at its prompt.\n' >&2
       exit 23
     fi
+  fi
+  if (( ! NOT_READY && ! BRIDGE_FAILED )) && [[ -n "$REVIEWER_PANE" && -n "$PAIRED_BUILDER" && -n "$PLANNER_KIND" ]]; then
+    tandem config pairing --root "$ROOT" --remember --planner "$PLANNER_KIND" \
+      --running-builder "$PAIRED_BUILDER" --running-reviewer "$REVIEWER_KIND" \
+      ${role_args[@]+"${role_args[@]}"} ||
+      info "WARNING: could not save the pairing for next time."
   fi
 fi
 
