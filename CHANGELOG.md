@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/emsnoel/tandem/compare/v0.22.4...v0.23.0) (2026-12-13)
+
+
+### Features
+
+* remember the last successful pairing across repositories ([4f24e6f](https://github.com/emsnoel/tandem/commit/4f24e6f7937aaed7a66f7cf1babe5767182a34ef))
+
 ## [0.22.4](https://github.com/emsnoel/tandem/compare/v0.22.3...v0.22.4) (2026-12-13)
 
 
