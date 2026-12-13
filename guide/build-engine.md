@@ -18,11 +18,12 @@ bridge tick -> controller sends the task prompt (after a reset)
 builder -> tandem-handback --started       (acknowledges the prompt by its nonce)
 builder -> tandem-handback --report        (submits)
 bridge tick -> controller snapshots the tree, builds the patch, runs the check,
-               types the review prompt into the reviewer pane
+               resets the reviewer pane and sends the task review
 bridge tick -> controller reads the settled pane's reply and records it
                (tandem build review-record does the same by hand)
-bridge tick -> controller accepts the task and sends the next
-               (or the final notice to the planner)
+bridge tick -> controller accepts the task and sends the next, if any
+after the last task -> reviewer checks the whole feature by default
+finish or pause -> planner receives a notice
 ```
 
 Progress lives in `state.sqlite` and an artifact store in the state home. The relay's
