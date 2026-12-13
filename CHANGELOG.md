@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.22.4](https://github.com/emsnoel/tandem/compare/v0.22.3...v0.22.4) (2026-12-13)
+
+
+### Bug Fixes
+
+* count the pane reviewer's tokens in tandem build usage ([3106064](https://github.com/emsnoel/tandem/commit/3106064076c5c5745bd9ca70a796019cc8c0470a)), closes [#182](https://github.com/emsnoel/tandem/issues/182)
+* hold every review to the project's conventions file ([fcb4330](https://github.com/emsnoel/tandem/commit/fcb4330beada3f87f72c7db33ac22973cb608e87)), closes [#150](https://github.com/emsnoel/tandem/issues/150)
+* never adopt the pane tandem-pair runs in ([89511de](https://github.com/emsnoel/tandem/commit/89511dec39cbf056872f3abc1808498e16bfacfc)), closes [#185](https://github.com/emsnoel/tandem/issues/185)
+* refuse a hand-off while the relay bridge is not running ([3550677](https://github.com/emsnoel/tandem/commit/3550677760db7f34746fbb915b5918757945b0fd)), closes [#186](https://github.com/emsnoel/tandem/issues/186)
+* refuse to unpair a run that still owes its feature review ([e1decde](https://github.com/emsnoel/tandem/commit/e1decde8c6c6b6fd2fca21bf47f6b571d1d1f305)), closes [#151](https://github.com/emsnoel/tandem/issues/151)
+
 ## [0.22.3](https://github.com/emsnoel/tandem/compare/v0.22.2...v0.22.3) (2026-12-12)
 
 
