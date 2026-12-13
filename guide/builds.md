@@ -52,9 +52,10 @@ sent to the planner. See
 input tokens. 0 turns it off. The most expensive task of that 8-task build, replayed in a
 fresh conversation, came to 1.65M. So the default leaves room for a big task, and still stops
 a missed reset or a runaway task long before a usage window runs out. tandem measures it
-from the session logs of Codex, Claude and Copilot. When the builder or reviewer is a kind with no usage
-reader, such as agy, the run starts without a budget. If a budget is active and a
-usage reading fails, the run pauses.
+from the session logs of Codex, Claude, Copilot and agy. The budget counts the builder and
+repair turns only. The reviewer's tokens show in `tandem build usage` but don't count
+toward it. A builder or reviewer kind whose logs tandem can't read starts the run without
+a budget. If a budget is active and a usage reading fails, the run pauses.
 
 The limit counts fresh input in full and a cache read as a tenth of a token, because a cache
 read costs about a tenth as much. A task that re-reads 8.89M cached tokens and adds 0.26M
