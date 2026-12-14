@@ -11,7 +11,7 @@
 
 `tests/run.sh` checks the shell syntax of `bin/`, then runs `go build ./...` and
 `go test ./...` in the background while it runs every `tests/test-*.sh`. Exit 0 means all
-of it passed. It is also the `check_command` in tandem's own `.tandem.json`, so
+of it passed. It is also the `check_command` for tandem itself, so
 `tandem-unpair` runs it before it closes a builder pane.
 
 The shell suites run in parallel, by default half as many at once as the machine has

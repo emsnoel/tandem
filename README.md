@@ -8,8 +8,8 @@ the reviewer checks the plan, each task and, by default, the whole feature.
 The planner and builder can ask each other questions without you copying answers
 between panes. They share one checkout and branch, so there are no worktrees to merge back.
 
-tandem works in any repository. It detects what it needs, such as the plans folder and the
-check command, or reads it from that repo's `.tandem.json`.
+tandem detects the plans folder and check command in your repository. Run
+`tandem-project` to see the settings it will use.
 
 ## Install
 
@@ -34,8 +34,8 @@ uninstalling and the full list of requirements.
 
 ## Quickstart
 
-Start a planner in a Herdr shell at the root of your repository. Pairing works
-without a `.tandem.json` file. This example uses Claude Code. For a Codex planner,
+Start a planner in a Herdr shell at the root of your repository. This
+example uses Claude Code. For a Codex planner,
 use [`tandem codex`](guide/configuration.md#per-project-configuration) so its sandbox
 can reach Herdr.
 
@@ -55,7 +55,7 @@ tandem-pair --builder codex --reviewer claude
 ```
 
 Use `tandem-project` to inspect the detected plans folder and check command.
-Run `tandem-init` if you want to save project settings in `.tandem.json`.
+Use `tandem-init` to save optional project defaults.
 
 Write a [plan](guide/reviews.md#plans) with the planner. Substitute its path below
 and wait for a clean verdict before handing it over.
@@ -84,7 +84,7 @@ See the [walkthrough](guide/walkthrough.md) for a complete example.
 
 | Command | Does |
 | ------- | ---- |
-| `tandem-init` | Writes `.tandem.json` and adds tandem's local folders to git's exclude file |
+| `tandem-init` | Saves project defaults and adds tandem's local folders to git's exclude file |
 | `tandem-pair` | Starts the builder, the reviewer and the relay bridge, or reuses running ones. Safe to run again |
 | `tandem-status` | Prints the pair's state. Changes nothing |
 | `tandem-pause-note --root DIR` | Says what stopped a paused build run and what to do. Changes nothing |
@@ -102,7 +102,7 @@ Using tandem:
 
 - [Install](guide/install.md): versions, building from source, uninstalling and requirements.
 - [A worked example](guide/walkthrough.md): one feature, from setup to closing the pair.
-- [Configuration](guide/configuration.md): `.tandem.json`, choosing each agent, and your user config.
+- [Configuration](guide/configuration.md): agent choices, project defaults and user preferences.
 - [Commands](guide/commands.md): every command, and the subcommands of the `tandem` binary.
 - [When tandem refuses](guide/refusals.md): each exit code and how to fix it.
 - [Plans and reviews](guide/reviews.md): how to write a plan, and when a review still counts.

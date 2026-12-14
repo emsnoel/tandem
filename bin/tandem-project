@@ -15,10 +15,9 @@ ROOT_GIVEN=0
 usage() { cat <<'USAGE'
 usage: tandem-project [--root DIR]
 
-Prints the resolved project settings as JSON. Values come from the nearest
-.tandem.json at or above the working directory (a monorepo package's own
-manifest wins over one declared further up), otherwise from detection. Run
-tandem-init to write a manifest.
+Prints resolved project settings as JSON. The nearest project manifest at
+or above the working directory takes precedence over automatic detection.
+Use tandem-init to save detected settings.
 USAGE
 }
 

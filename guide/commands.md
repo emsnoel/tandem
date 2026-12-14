@@ -37,7 +37,7 @@ those paths, so they skip the extra hop.
 | `tandem-unpair`          | Closes the builder pane and the reviewer pane that `tandem-pair` recorded in `reviewer.json`, and refuses while the reviewer is mid-review. Stops the bridge and removes the mailbox, or both mailboxes when a pair made from a subdirectory has two. Checks the run’s stored task evidence and runs the project check. Use `--verified ID` for standalone handbacks outside a run. `--keep-relay` keeps the mailbox. `--clean-trust` removes the trust entries tandem added for the builder's kind and the reviewer's |
 | `tandem-bridge`          | Delivers questions, handbacks and review verdicts from a sandboxed agent. `tandem-pair` starts it. One bridge watches a mailbox: it writes its pid to `bridge.pid`, and a second start on the same mailbox exits 1 while the first runs |
 | `tandem-project`         | Prints the project's resolved settings as JSON |
-| `tandem-init`            | Writes `.tandem.json` and adds the relay mailbox and the question history folder to git's exclude file (`.git/info/exclude`) |
+| `tandem-init`            | Saves project defaults and adds the relay mailbox and the question history folder to git's exclude file (`.git/info/exclude`) |
 
 ## Choosing a pair
 
@@ -70,8 +70,7 @@ Delete that file to forget the pairing.
 
 - `--planner-pane ID` selects the planner when several agents could plan.
 - `--builder KIND`, `--builder-model`, `--builder-effort` and `--builder-autonomy` set the builder.
-- `--reviewer KIND`, `--reviewer-model` and `--reviewer-effort` override the `reviewer` block in
-  `.tandem.json`.
+- `--reviewer KIND`, `--reviewer-model` and `--reviewer-effort` set the reviewer for this pairing.
 - `--approve-kind KIND` approves a kind the repository asked for. Repeat it to approve the
   builder's and the reviewer's kinds in one run.
 - `--skip-doctor` pairs without running `tandem doctor` first.
@@ -94,7 +93,7 @@ It checks these things:
 - Herdr is 0.9.3 or later, its socket answers, and this shell runs inside a Herdr pane.
 - Herdr's integration is installed for each agent kind this repo uses.
 - Each of those agent CLIs is on `PATH`, and prints a version.
-- Each kind that `.tandem.json` asks for is one you approved for this repo.
+- Each kind that the project requests is one you approved for this repo.
 - Each agent's trust dialog for this folder is already accepted.
 - A reviewer is declared.
 - Each role's model, effort and autonomy map to its CLI's flags.
@@ -163,13 +162,13 @@ process info.
 | `tandem config record-builder --relay DIR ...` | Resolves the builder with `config resolve`'s flags and writes `builder.json`. Prints its kind, autonomy and JSON as NUL-separated fields. `--dry-run` writes nothing. Exits 33, writing nothing, when the builder resolves with no kind or no autonomy |
 | `tandem reviewer record --relay DIR --kind K --name N --autonomy A ...` | Writes `reviewer.json`. A running reviewer keeps the earlier record's model only for the same kind and name. Prints the model and the JSON as NUL-separated fields |
 | `tandem config check-command --root DIR [--from DIR] [--fields]` | Prints the project's check command and check paths as JSON, or with `--fields` the command and then each path as NUL-separated fields. The command comes from the nearest manifest at or above `--from`, else from the build files in `--root` |
-| `tandem config feature-review --root DIR` | Prints `1` when the project reviews the whole feature after the last task, and `0` when `.tandem.json` sets `"feature_review": false`. `tandem-handoff` reads it and passes `--feature-review` to `build start` on `1` |
+| `tandem config feature-review --root DIR` | Prints `1` when the project reviews the whole feature after the last task, and `0` when the project sets `"feature_review": false`. `tandem-handoff` reads it and passes `--feature-review` to `build start` on `1` |
 | `tandem config project --root DIR [--from DIR] [--fields]` | Prints the project's resolved settings, the JSON `tandem-project` prints. `--fields` prints them as NUL-separated fields in the order the help text names, ending with any manifest that is not a JSON object, then each check path |
 | `tandem config builder --relay DIR` | Prints the kind, autonomy and adopted (`true` or `false`) in the relay's `builder.json` as NUL-separated fields. With no readable record they are empty, empty and `false` |
 | `tandem gate ruling --relay DIR --id ID` | Prints a review's verdict and the ruling that stands on it, as NUL-separated fields. A ruling never stands on a clean review |
 | `tandem gate rule --relay DIR --id ID --because TEXT` | Records the planner's ruling in the review's sidecar and keeps every other key |
 | `tandem gate record --relay DIR --id ID --plan PATH --verdict V ...` | Writes the review's sidecar, `reviews/ID.json`, with the builder and reviewer values `tandem-verdict` passes, through a temporary file and a rename |
-| `tandem config write-manifest --file PATH ...` | Writes a `.tandem.json` with the given plans dir, check command, conventions file and builder kind, and an empty `prompt_extra`. `tandem-init` uses it |
+| `tandem config write-manifest --file PATH ...` | Writes project settings to PATH with the given plans dir, check command, conventions file and builder kind, and an empty `prompt_extra`. `tandem-init` uses it |
 | `tandem build start ... --feature-review` | Asks the reviewer pane for one review of the whole feature after the last task is accepted. Without the flag, the run finishes as before. See [The feature review](durable-runner-operations.md#the-feature-review) |
 | `tandem build accept --feature-review --because "why"` | Finishes a run paused with `feature_review`, or with `review_unknown` when the pause waits on the feature prompt, without fix tasks, and records the reason. It refuses any other pause, an empty reason, and `--task` given with it |
 | `tandem build start ... --fields` | Prints the start's answer as NUL-separated fields: engine, run id, dry run and any leftover legacy build record, on a refusal too. A missing value, `null` and `false` print empty |

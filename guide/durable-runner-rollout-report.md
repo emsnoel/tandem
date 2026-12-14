@@ -221,7 +221,7 @@ live for this report. Each item says what the code does now, not that it was ver
 real CLI.
 
 - **The decision stands.** The default engine is still legacy. A build is durable only by
-  `TANDEM_BUILD_ENGINE=durable` or `"build_engine": "durable"` in `.tandem.json`.
+  `TANDEM_BUILD_ENGINE=durable` or `"build_engine": "durable"` in project settings.
   Triage skip is still off. No paired live run has been made, so cost and latency are still
   not measured.
 - **Finding 2: an independent reviewer now exists.** `tandem-pair --reviewer KIND` starts a

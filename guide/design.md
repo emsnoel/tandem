@@ -97,8 +97,7 @@ and a difference refuses the teardown with exit 8. The rule stated positively: *
 handback being signed off must pre-date the check that verified it.**
 
 The working-tree half of that snapshot is git's own `status --porcelain`, scoped to
-`check_paths` when a repo declares one (`.tandem.json`, optional — see "Per-project
-configuration" in guide/configuration.md) and to the whole tree otherwise. Scoping only ever narrows
+`check_paths` when a repo [sets it](configuration.md#per-project-configuration) and to the whole tree otherwise. Scoping only ever narrows
 what counts as a change: a repo that declares `check_paths` is trading completeness for
 accuracy on purpose, on the assumption that `check_command` only ever exercises those
 paths — an edit outside them during the check is no longer evidence the check's result is
@@ -255,7 +254,7 @@ judged in has an obvious incentive not to look too hard first.
 It must interpolate a plan path, so an unquoted heredoc is the obvious approach — and it
 makes backticks and `$(…)` in the prompt body execute. `prompt_extra` is arbitrary text
 from whatever repo the harness is pointed at, so an unquoted heredoc would let a backtick
-in someone's `.tandem.json` run a command on the planner's machine. This is not theoretical:
+in a repository's settings run a command on the planner's machine. This is not theoretical:
 during development `tandem-handoff --dry-run` executed a shell command while merely
 _rendering_ text. Bash `${var//pattern/replacement}` never re-evaluates the replacement.
 `tandem-handback` follows the same pattern: it interpolates a plan path and a report path,
@@ -449,7 +448,7 @@ stdout stays exactly the reply.
 - `herdr config check` validates `config.toml` and is strict enough to be meaningful.
 - `--dry-run` is on every command that touches another agent: `tandem-pair`,
   `tandem-handoff`, `tandem-ask`, `tandem-handback`, `tandem-unpair`. `tandem-bridge` has
-  `--once` instead, `tandem-project` only prints, and `tandem-init` has no preview at all — it writes `.tandem.json` and appends to
+  `--once` instead, `tandem-project` only prints, and `tandem-init` has no preview at all — it writes project settings and appends to
   `.git/info/exclude`, so read what it wrote.
 - `herdr api schema` returns the socket API's JSON shapes — but see F1: the CLI does not
   always return the envelope the schema describes. Confirm against the actual command.
@@ -550,7 +549,7 @@ an error, so the two are now distinguishable and only the unreadable case is ski
 ## Why the review was builder-side, and why it moved
 
 Superseded on 2026-10-18 by the reviewer block.
-The builder no longer reviews. A separate reviewer pane, declared in `.tandem.json` or
+The builder no longer reviews. A separate reviewer pane, selected through the skill or
 started with `tandem-pair --reviewer KIND`, takes every plan review and every task review,
 and the gate refuses a review the builder wrote (`builder_review`). The owner's rule is that
 the agent that builds never judges its own work. The reasoning below is the original case,

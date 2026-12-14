@@ -21,8 +21,7 @@ tandem decision assess --plan P --root R --dry-run  # show what would be sent, a
 
 Without the key, or if the call fails or times out, tandem adds nothing, and the prompt is
 exactly what it would have been. `tests/test-decision.sh` checks that byte for byte against
-the real script. tandem reads the key only from the environment, never from `.tandem.json`,
-because `.tandem.json` is cloned with the repository.
+the real script. tandem reads the key only from the environment. Keep it out of version control.
 
 **The handoff says what happened.** The prompt looks the same whether nobody asked Jev, or
 Jev answered and chose not to advise. So `tandem-handoff` prints one line either way,

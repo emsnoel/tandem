@@ -53,7 +53,7 @@ Progress lives in `state.sqlite` and an artifact store in the state home. The re
   `tandem build review-record` would. The result is bound to the job, patch and tree. With no valid
   reply after 10 minutes the run pauses as `review_unknown`.
 - **Reviewer pane.** Required, because the builder never reviews. `tandem-pair` starts it on
-  its own model from the `reviewer` block in `.tandem.json` or `--reviewer KIND`, and records
+  its own model using the confirmed pairing or project defaults, and records
   it in `reviewer.json`. A start without one is refused with the remedy. Its passing review
   is the independent check, and a result from the builder's or planner's conversation pauses
   the run with `verification_identity`. See
@@ -125,7 +125,7 @@ It also carries the project's settings and any ruling, which count toward that l
 - A `--because` ruling: the objection it overrules, then the ruling, which outranks the plan.
 - `prompt_extra`: last, before the acknowledge and hand-back instructions.
 
-A run keeps the settings it started with, so editing `.tandem.json` mid-run changes nothing
+A run keeps the settings it started with, so editing project settings mid-run changes nothing
 until the next run. The prompt doesn't carry staffing advice.
 
 ## Known limits

@@ -45,8 +45,7 @@ Sends the builder one task of an implementation plan, in a fresh
 conversation. Tandem splits the plan into one brief per task and sends the
 next task itself each time the builder hands one back. With no plan-path,
 picks the most recently reviewed plan, else the most recently modified file
-in the project's plans directory (see tandem-project; configure with .tandem.json / tandem-init). A new run
-starts at task 1, unless it resumes a stopped or finished run.
+in the project's plans directory (see tandem-project). A new run starts at task 1, unless it resumes a stopped or finished run.
 
   --dry-run   decide and print what would start, sending nothing. It does
               not check whether a resume would be accepted
@@ -62,7 +61,7 @@ starts at task 1, unless it resumes a stopped or finished run.
               the same, from the archived run with this id
   --context-limit N
               most bytes of prompt a run gives the builder for one
-              task. Overrides context_limit in .tandem.json; with neither,
+              task. Overrides the project context_limit. With neither,
               tandem build start uses its default
   --override-review ID
               proceed despite the objections in review ID

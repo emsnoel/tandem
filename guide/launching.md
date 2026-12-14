@@ -166,7 +166,7 @@ The grant applies to the builder and the reviewer of that kind. A Codex agent ge
 runs without tandem's sandbox and needs no grant.
 
 A repository can't set `sandbox`, because it grants authority. tandem ignores it in
-`.tandem.json` and prints a warning. A running agent keeps the flags it started with, so
+project settings and prints a warning. A running agent keeps the flags it started with, so
 restart its pane after you change the grant.
 
 `tandem doctor` warns before a pairing when the repository uses Gradle and a sandboxed
@@ -200,7 +200,7 @@ adopts the pane it runs in: run from a shell pane with `--planner-pane`, its doc
 starts agy there, and Herdr can list that pane as an agent for a moment.
 
 An adopted agent keeps the settings it was started with. tandem reports the model, effort
-and autonomy from `.tandem.json` as not enforced, and doesn't apply them after the fact.
+and autonomy from project settings as not enforced, and doesn't apply them after the fact.
 Restart that pane when the configured settings must take effect.
 
 tandem adopts a reviewer only when an agent already has this checkout's reviewer name
@@ -309,9 +309,8 @@ Each worktree folder is new to the agent CLIs, so the first `tandem-pair` there 
 
 - Claude Code's trust dialog. Run `claude` once in the folder and accept it. tandem will not
   write `~/.claude.json`.
-- A builder kind that `.tandem.json` requests and you haven't approved on this machine.
-  Doctor says `builder kind codex requested by .tandem.json, not approved`. Run
-  `tandem-pair --approve-kind codex`, with the kind it names.
+- A builder kind the project requests needs your approval on this machine. If you
+  trust it, run `tandem-pair --approve-kind KIND` with the kind doctor names.
 - Codex's trust prompt. `tandem-pair` writes the `~/.codex/config.toml` entry for the folder.
 - Copilot's trusted folders. `tandem-pair` adds the folder only for a builder kind you approved.
 

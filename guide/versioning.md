@@ -14,7 +14,7 @@ these:
 
 - removing or renaming a command (`tandem-*` or a `tandem` subcommand) or a flag;
 - changing what an exit code means, or which exit code a refusal uses;
-- removing or renaming a `.tandem.json` key or a user-config key (`~/.config/herdr/tandem.json`),
+- removing or renaming a project setting or a user-config key (`~/.config/herdr/tandem.json`),
   or changing its default;
 - a durable state schema migration (`internal/state/migrations/`) that an older tandem cannot
   read;
@@ -58,5 +58,5 @@ install it with `install.sh --version v0.2.0-rc.1`. See [releasing.md](releasing
 ## Going to 1.0
 
 Tandem goes to 1.0 when the durable engine is the default and the exit codes and
-`.tandem.json` keys are considered stable. Until then, read every minor release's changelog
+project settings are considered stable. Until then, read every minor release's changelog
 before upgrading.

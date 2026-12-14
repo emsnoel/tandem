@@ -129,7 +129,7 @@
       "id": "config",
       "type": "database",
       "label": "Config + adapters",
-      "sublabel": ".tandem.json, per-kind flags",
+      "sublabel": "Agent choices and flags",
       "pos": [
         330,
         240

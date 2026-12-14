@@ -40,9 +40,8 @@ usage() {
   cat <<'USAGE'
 usage: tandem-review [plan-path] [--dry-run] [--accepted-tasks IDS]
 
-Asks the reviewer pane for a review of a plan without changing anything. The
-pair needs a reviewer: declare a "reviewer" block in .tandem.json and re-run
-tandem-pair, or run tandem-pair --reviewer KIND. The builder never reviews.
+Asks the reviewer pane to review a plan. Choose a reviewer with the
+tandem-pair skill or run tandem-pair --reviewer KIND. The builder never reviews.
 With no plan-path, it picks the most recently reviewed plan, else the newest
 file in the project's plans directory. tandem-handoff picks the same way. A
 plan reviewed before is reviewed again from the change alone, in a fresh

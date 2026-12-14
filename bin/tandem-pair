@@ -65,17 +65,13 @@ pane for the Herdr sidebar.
   --approve-kind K    approve a kind requested by this repository, then pair.
                       Repeat it to approve the builder's and the reviewer's
                       kinds in one run
-  --reviewer KIND     the agent CLI for the reviewer, overriding the "reviewer"
-                      block in .tandem.json. Every review is sent to
-                      the reviewer pane, never to the builder, so the builder
-                      can run a cheap model and the review a strong one. It is
-                      never the builder or the planner.
-  --reviewer-model M  model for the reviewer (overrides .tandem.json)
-  --reviewer-effort E effort for the reviewer (overrides .tandem.json)
+  --reviewer KIND     agent CLI for the separate reviewer pane
+  --reviewer-model M  model override for the reviewer
+  --reviewer-effort E effort override for the reviewer
 
-No project file is needed. Pass --reviewer KIND or configure a reviewer
-in .tandem.json. Doctor requires one. A ready pair saves its choices for
-the tandem-pair skill. Inspect them with tandem config pairing.
+Choose a reviewer with the tandem-pair skill, pass --reviewer KIND or use
+a project default. A ready pair saves its choices for the next session.
+Inspect them with tandem config pairing.
 USAGE
 }
 
