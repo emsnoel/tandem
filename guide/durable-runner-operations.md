@@ -127,8 +127,7 @@ with `state` paused and a `pause_code`, not an error.
 Every review goes to the reviewer pane, and the builder never reviews. `tandem build start`
 reads the pane `tandem-pair` recorded in `reviewer.json`; `--reviewer NAME --reviewer-kind KIND` override it. With no record, or one that is
 incomplete or names the builder or the planner, it refuses with exit 23 and creates nothing.
-The refusal names the remedy: declare a `reviewer` block in `.tandem.json` and re-run
-`tandem-pair`, or run `tandem-pair --reviewer KIND`.
+Choose a reviewer with the tandem-pair skill or run `tandem-pair --reviewer KIND`.
 
 A run started before this rule has no reviewer pane in its stored configuration, so tandem
 types nothing more into it. On its next tick while running it pauses as `no_reviewer`, and
@@ -330,7 +329,7 @@ needs, and nothing is created. Raise the limit for the start:
     tandem build start --plan PATH --root DIR --builder-kind codex --reviewer reviewer --reviewer-kind claude --context-limit 32000
 
 `tandem-handoff` takes the same `--context-limit N`, or reads `context_limit` from
-`.tandem.json`. A repair attempt adds the review's findings, and a later task can need a
+project settings. A repair attempt adds the review's findings, and a later task can need a
 required decision, so a run can still pause with `context_too_large` after it started. That
 run keeps its limit: stop it, archive it and start a new run with a higher one.
 
@@ -424,7 +423,7 @@ conventions and architecture. It looks for:
 
 The reviewer edits nothing. A clean review finishes the run as before.
 
-The feature review is on by default. Set `"feature_review": false` in `.tandem.json` to turn
+The feature review is on by default. Set `feature_review` to `false` in the project settings to turn
 it off. A run records the choice when it starts, so a run started before this setting existed
 finishes as it always did. It runs only on the pane review path. A run with
 `--review-delivery mailbox`, or a review protocol of 3 or more, skips it.

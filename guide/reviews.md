@@ -3,7 +3,7 @@
 ## Plans
 
 Each plan is one Markdown file in the plans folder, which is `docs/plans/` in these
-examples. `plans_dir` in `.tandem.json` sets it.
+examples. Run `tandem-project` and look for `plans_dir` to find yours.
 
 ```bash
 tandem-handoff                          # the most recently reviewed plan, or else the newest .md

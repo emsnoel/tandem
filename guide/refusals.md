@@ -66,7 +66,7 @@ the subagent. Use the agent list instead: press `↓`, pick `main`, and press En
 
 ## Why is it using that model?
 
-A value can come from a flag, the environment, `.tandem.json`, your user config, or an
+A value can come from a flag, the environment, project settings, your user config, or an
 adapter default, in that order. Every value reports where it came from, so ask instead of
 guessing:
 

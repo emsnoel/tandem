@@ -66,7 +66,7 @@ A rejected submission records its reason on the attempt and in `review/<effect>/
 
 ### Configured handoffs
 
-`tandem-handoff` forwards these `.tandem.json` settings when starting a new durable run:
+`tandem-handoff` forwards these project settings when starting a new durable run:
 
 ```json
 {
@@ -88,14 +88,14 @@ Everything the mailbox does can still be done by a person.
 
 ## A reviewer pane
 
-Status: required. The builder never reviews. A start without a reviewer pane is refused before anything is created, naming the remedy: declare a `reviewer` block in `.tandem.json` and re-run `tandem-pair`, or run `tandem-pair --reviewer KIND`. A run started before this rule, whose stored configuration has no reviewer pane, pauses with `no_reviewer` on its next tick while it is running. A run already paused for another reason gets there once it resumes. Its pause reason gives the whole restart: stop it with `tandem build stop`, end its open jobs with `tandem state recover --run ID`, archive it with `tandem state archive --run ID`, re-pair with a reviewer and hand off again. An archive refuses while a job is open, and names `tandem state recover` as the remedy.
+Status: required. The builder never reviews. A start without a reviewer pane is refused before anything is created, so choose a reviewer with the tandem-pair skill or run `tandem-pair --reviewer KIND`. A run started before this rule, whose stored configuration has no reviewer pane, pauses with `no_reviewer` on its next tick while it is running. A run already paused for another reason gets there once it resumes. Its pause reason gives the whole restart: stop it with `tandem build stop`, end its open jobs with `tandem state recover --run ID`, archive it with `tandem state archive --run ID`, re-pair with a reviewer and hand off again. An archive refuses while a job is open, and names `tandem state recover` as the remedy.
 
 ```text
 tandem-pair --reviewer claude --reviewer-model opus --reviewer-effort high
 tandem build start ... --reviewer reviewer --reviewer-kind claude
 ```
 
-`tandem-pair` starts a third pane, `reviewer`, split from the builder's, whenever the repository's `.tandem.json` has a `reviewer` block or `--reviewer KIND` is given. The flags win over the block for that pairing. It is launched as the `reviewer` role (`tandem agent launch-spec --role reviewer`), which gets the builder's unattended launch rules and pre-launch gates, but resolves from its own sources only: the `--reviewer*` flags, `HERDR_REVIEWER_*`, the `reviewer` block and the adapter's defaults. It never reads the `builder` block, `HERDR_BUILDER_*` or `defaults.builder_kind`. `tandem config resolve --role reviewer` shows where each value came from. The pair records it in `reviewer.json` beside `builder.json`, with its kind, name, model and autonomy. `tandem build start` reads it from there, and `tandem reviewer show` prints it for the scripts. `tandem-unpair` closes the recorded reviewer pane before the builder's. It refuses while the reviewer is working or blocked, because its review would be lost, unless you pass `--force`.
+`tandem-pair` starts a third pane, `reviewer`, split from the builder's, when selected through the skill, `--reviewer KIND` or project defaults. Explicit flags win for that pairing. It is launched as the `reviewer` role (`tandem agent launch-spec --role reviewer`), which gets the builder's unattended launch rules and pre-launch gates, but resolves from its own sources only: the `--reviewer*` flags, `HERDR_REVIEWER_*`, the `reviewer` block and the adapter's defaults. It never reads the `builder` block, `HERDR_BUILDER_*` or `defaults.builder_kind`. `tandem config resolve --role reviewer` shows where each value came from. The pair records it in `reviewer.json` beside `builder.json`, with its kind, name, model and autonomy. `tandem build start` reads it from there, and `tandem reviewer show` prints it for the scripts. `tandem-unpair` closes the recorded reviewer pane before the builder's. It refuses while the reviewer is working or blocked, because its review would be lost, unless you pass `--force`.
 
 In a run:
 

@@ -20,12 +20,12 @@ FORCE=0
 usage() { cat <<'USAGE'
 usage: tandem-init [--root DIR] [--force]
 
-Creates <repo>/.tandem.json from detected settings and adds .tandem-relay/ and
+Saves detected project settings and adds .tandem-relay/ and
 .tandem-log/ to git's exclude file (.git/info/exclude), never to .gitignore.
 Review the file afterwards. Detection is only a starting point.
 
   --root DIR   repo to initialise (default: the current git repo, else $PWD)
-  --force      overwrite an existing .tandem.json
+  --force      overwrite existing project settings
 USAGE
 }
 

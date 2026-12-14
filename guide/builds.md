@@ -48,7 +48,7 @@ For a pause, `tandem-pause-note --root .` at the repo root repeats the instructi
 sent to the planner. See
 [When a run stops](build-engine.md#when-a-run-stops).
 
-`task_input_budget` in `.tandem.json` sets each task's limit, and defaults to 3,000,000
+`task_input_budget` sets each task's limit, and defaults to 3,000,000
 input tokens. 0 turns it off. The most expensive task of that 8-task build, replayed in a
 fresh conversation, came to 1.65M. So the default leaves room for a big task, and still stops
 a missed reset or a runaway task long before a usage window runs out. tandem measures it

@@ -70,9 +70,8 @@ tandem doesn't ask the reviewer for design opinions, and the reviewer doesn't gi
 That is why a review is a handful of findings, not a list of preferences.
 
 **The builder never reviews.** With no reviewer recorded in `reviewer.json`,
-`tandem-review` sends nothing and names both fixes: declare a `reviewer` block in
-`.tandem.json` and run `tandem-pair` again, or run `tandem-pair --reviewer KIND`. There is
-no `--builder` flag, and tandem refuses one. `tandem-verdict` refuses a verdict from any
+`tandem-review` sends nothing. Choose a reviewer with the tandem-pair skill or run
+`tandem-pair --reviewer KIND`. `tandem-review` refuses `--builder`. `tandem-verdict` refuses a verdict from any
 pane but the reviewer, by the rule in
 [Which pane is the reviewer](reviews.md#which-pane-is-the-reviewer). That page also covers
 when tandem reuses a review, what voids one, and how to overrule one.
@@ -206,7 +205,7 @@ conditions before closing the builder and reviewer.
 | check still applies | a handback arrived, the tree changed, or the builder woke up while the check ran | 8 |
 
 In gate 8, "the tree changed" means the whole working tree by default. A repo can limit it
-to the paths its `check_command` actually tests, with `check_paths` in `.tandem.json` (see
+to the paths its `check_command` actually tests, with `check_paths` (see
 [Per-project configuration](configuration.md#per-project-configuration)). Then an unrelated
 change elsewhere in a large repo no longer causes a false "stale" refusal.
 
@@ -250,6 +249,6 @@ tandem-ask planner "test"          # run from the builder pane, to check the rel
 The `--dry-run` flag works with `tandem-pair`, `tandem-review`, `tandem-handoff`,
 `tandem-ask`, `tandem-handback` and `tandem-unpair`. `tandem-project`
 doesn't need it, because it only prints JSON, and `tandem-bridge` has `--once` instead.
-`tandem-init` has no dry run, and it does write: it creates `.tandem.json` and adds lines to
+`tandem-init` saves project settings and adds lines to
 `.git/info/exclude`. It won't overwrite an existing manifest without `--force`, but read what it
 wrote afterwards.

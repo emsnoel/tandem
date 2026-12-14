@@ -1,6 +1,6 @@
 ---
 name: tandem-pair
-description: Run a tandem pair as the planner, in the pane a person works in. Use with or without .tandem.json when you choose or reuse a pairing, send a plan to review or to the builder, or get a message from tandem about a verdict, a handback or a question. Not for a builder or reviewer that tandem started.
+description: Run a tandem pair as the planner, in the pane a person works in. Use when you choose or reuse a pairing, send a plan to review or to the builder, or get a message from tandem about a verdict, a handback or a question. Not for a builder or reviewer that tandem started.
 ---
 
 # Running a tandem pair
@@ -13,7 +13,7 @@ Only run this step when the user wants to pair. For an incoming message or an
 existing pair's review or handoff, go straight to the relevant section.
 
 1. Run `tandem config pairing` in the target checkout. It reads preferences without
-   starting panes. No `.tandem.json` is needed. Never run `tandem-init` or edit the
+   starting panes. Never run `tandem-init` or edit the
    project to store these choices unless the user asks.
 2. Show the last successful pairing (`last`) as a short table of planner, builder and
    reviewer with kind, model and effort. Label missing values as defaults. Offer to

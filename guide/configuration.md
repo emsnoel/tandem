@@ -2,42 +2,39 @@
 
 ## Per-project configuration
 
-`.tandem.json` sits at the repo root. It holds the project's settings, and the agents the
-project wants for each role.
+Start with the [tandem-pair skill](commands.md#choosing-a-pair) to choose agents or
+reuse your last pairing. The skill saves your choices across repositories after
+a successful pairing. You can also run `tandem-pair --builder codex --reviewer claude`
+for a single session.
+
+Run `tandem-project` to see the plans folder, check command and conventions file
+that tandem detected. If you want to customise them, `tandem-init` saves project
+defaults and `tandem paths manifest` shows where to edit them.
+
+An example for a Rust project follows.
 
 ```json
 {
   "plans_dir": "docs/plans",
   "check_command": "cargo test",
-  "check_paths": ["src", "internal"],
+  "check_paths": ["src", "tests", "Cargo.toml", "Cargo.lock"],
   "conventions_file": "AGENTS.md",
   "feature_review": true,
-  "builder": {
-    "kind": "copilot",
-    "model": "claude-sonnet-5",
-    "autonomy": "full",
-    "allow_degrade": ["effort"]
-  },
-  "reviewer": {
-    "kind": "codex",
-    "model": "gpt-5.5",
-    "effort": "high"
-  },
   "prompt_extra": "Extra instructions appended to the builder's launch prompt.",
   "task_input_budget": 3000000,
   "context_limit": 24000
 }
 ```
 
-Every key is optional, except `kind` inside a `reviewer` block.
+All these settings are optional. Projects can also supply defaults for the
+builder and reviewer. Pairing flags override those defaults for one session.
 
 The `builder` block takes `kind`, `model`, `effort`, `autonomy` and `allow_degrade`. The
 older top-level `builder_kind` key still works.
 
 The `reviewer` block takes the same keys. You need a reviewer, because reviews and builds
 refuse without one. Choose one with the [tandem-pair skill](commands.md#choosing-a-pair),
-pass `tandem-pair --reviewer KIND` or set a project default here. The skill can
-reuse a confirmed combination across repositories without creating this file.
+pass `tandem-pair --reviewer KIND` or set a project default.
 
 - A declared reviewer always starts with a plain `tandem-pair`. No flag skips it.
 - `tandem-pair --reviewer`, `--reviewer-model` and `--reviewer-effort` override the block
@@ -94,12 +91,9 @@ When a key is missing, tandem detects it like this:
   the last task. See [The feature review](durable-runner-operations.md#the-feature-review).
 - **check_paths** has no detection. Without it, gate 8 checks the whole tree.
 
-**There is no `planner` block, on purpose.** The planner is the agent you run `tandem-pair`
-from, Claude Code, Codex, Copilot or agy, in a pane you opened yourself. So there is nothing for a
-repository to choose. A key that tandem reads and then ignores is worse than one it refuses,
-so it refuses. A `planner` block in `.tandem.json` gets a warning that points to
-`defaults.planner_kind` in your user config, which is where a setting about your own
-terminal belongs.
+**Choose the planner in Herdr.** Start Claude Code, Codex, Copilot or agy in your
+own pane. A project-level `planner` block triggers a warning. Set
+`defaults.planner_kind` in your user config to choose a preferred planner.
 
 `tandem-pair` takes the planner's kind from the pane: the one named with `--planner-pane`,
 else the pane you run it from, else the only Claude Code, Codex, Copilot or agy agent
@@ -124,42 +118,20 @@ asks before writing elsewhere outside the checkout. See [Sandboxes](launching.md
 The launcher refuses `auto` and `readonly` for an agy planner because agy's sandbox
 blocks Herdr's socket. Use `ask` or `full`.
 
-This repository keeps `builder_kind: "codex"` on purpose, so its own teardown keeps testing
-that older key. Don't change it to a `builder` block for consistency. Its `reviewer` block,
-with `kind: "codex"`, is there because reviews and builds refuse without one.
-
 ### Files renamed from `herdr-`
 
-Two of tandem's files were named after Herdr before tandem had its own name. Existing
-repos and machines already have them, so for each one tandem uses **the new name, unless
-only the old one exists**:
-
-| Now | Was | Where |
-| --- | --- | ----- |
-| `.tandem.json` | `.herdr.json` | The repo root. This is the manifest described above |
-| `.tandem-relay/` | `.herdr-relay/` | The repo root. This is the mailbox. A builder paired from a subfolder also gets one there, holding its identity and reviews (see `guide/design.md`) |
-
-tandem migrates nothing. A repo that has `.herdr.json` keeps using it, and
-`tandem-init --force` rewrites that same file instead of creating a second manifest that
-disagrees with it. Ask tandem which file is in use instead of guessing:
+Older repositories may still use `.herdr.json` for project settings or
+`.herdr-relay/` for the mailbox. tandem keeps using a legacy path when only
+that path exists. If both exist, the newer path wins. To avoid creating
+conflicting settings, check which paths tandem uses before editing anything.
 
 ```bash
-tandem paths manifest        # the manifest for this repo
-tandem paths relay           # the mailbox folder
+tandem paths manifest
+tandem paths relay
 ```
 
-**If your repo still has `.herdr.json`, edit that file. Don't create a `.tandem.json` beside
-it.** The new name wins when both exist, so tandem would read the new file and silently stop
-reading every other setting in the old one. To move a repo over, rename the file:
-
-```bash
-git mv .herdr.json .tandem.json
-```
-
-`internal/paths` is the one place that decides these names, and the bash commands ask it
-through `tandem paths` instead of repeating the rule. That matters most for the mailbox. If
-the bridge and the asking agent ever disagreed about which folder it is, questions would go
-unanswered and nothing would be logged.
+`tandem-init --force` rewrites the active project settings. A builder paired from
+a subfolder can also have a mailbox there for its identity and reviews.
 
 ## Choosing an agent
 
@@ -290,7 +262,7 @@ Your own adapter settings live in `~/.config/herdr/tandem.json`:
 
 A repository can ask for settings, but it can't grant extra authority. tandem accepts
 `allow_widen`, raw `args`, `sandbox` and an executable `path` only from your user config. It
-ignores the same keys in `.tandem.json` and prints a warning.
+ignores the same keys in project settings and prints a warning.
 
 `sandbox` widens a sandboxed builder's or reviewer's sandbox so the project's check can
 run, for example a Gradle check that writes `~/.gradle`. See
